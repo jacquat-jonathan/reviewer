@@ -1,5 +1,6 @@
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
+import type { AgentReply } from '../../../domain/agent-review';
 import type { CommentStatusAction } from '../../../domain/comment';
 import type { Comment, FileDiff } from '../../../domain/types';
 import type { Draft } from '../../../application/draft';
@@ -8,6 +9,7 @@ import type { Side } from '../../../application/placement';
 export type { Draft };
 
 export type ReviewCtx = {
+  replies?: AgentReply[];
   comments: Comment[]; // already filtered by "show resolved"
   draft: Draft | null;
   beginDraft(file: FileDiff, side: Side, line: number, extend: boolean): void;

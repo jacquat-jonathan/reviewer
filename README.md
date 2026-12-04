@@ -65,3 +65,38 @@ reports, Playwright HTML report, and traces retained on failure. Assign every ne
 each of statements, branches, functions and lines. The gate compares exact
 counts before rounding and includes executable files the test suite never
 loads. Metrics with no executable items are marked as not applicable.
+
+## Agent reviews
+
+Start an agent review from its Git checkout and share the reviewer URL printed
+on stderr. The URL contains the reviewer credential in its fragment. Use a
+different Git worktree for each agent making independent changes.
+
+```sh
+review --agent join . --wait
+review --agent wait REVIEW_ID
+review --agent submit REVIEW_ID --batch BATCH_ID --replies ./replies.json --wait
+```
+
+The browser sends the selected open comments as a batch. A waiting agent receives
+one JSON line on stdout, with `kind: "batch"`, the review, batch and revision IDs,
+and an absolute `feedbackPath`. The feedback file contains the comments and their
+anchors as they were when the reviewer sent the batch. It stays available until
+the agent submits that batch, and the local file remains available afterwards.
+
+A reply file is a JSON array of entries such as
+`{"commentId":"THREAD_ID","text":"Updated the error message."}`. Use `[]` to
+publish a new checkout revision without changing comment statuses. Replies to
+still-current threads mark them answered. The reviewer can resolve or reopen
+them. Replaying an identical submission returns the original revision, while
+a different submission for that batch returns a conflict.
+
+Each wait writes only its batch or terminal `{"kind":"closed","reviewId":"..."}`
+to stdout. An interrupted wait exits nonzero and can be resumed with the same
+review ID. The local daemon stays active. Agent credentials, feedback files and
+versioned review sessions live under the Reviewer data directory, outside the
+checkout by default. Classic review data retains its existing format and does
+not need migration.
+
+Run `review --agent --help` or add `--help` to a subcommand for its arguments,
+options and output.

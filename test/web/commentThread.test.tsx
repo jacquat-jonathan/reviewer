@@ -75,3 +75,20 @@ it('offers actions matching each lifecycle status', () => {
   fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[1]);
   expect(deleteComment).toHaveBeenCalledWith(resolved.id);
 });
+
+it('shows agent answers on their own thread and lets the reviewer resolve or reopen it', () => {
+  const answered: Comment = { id: 'answer', scope: 'overall', text: 'Question', status: 'answered', outdated: false, createdAt: '2026-01-01' };
+  const changeStatus = vi.fn(async () => true);
+  const context: ReviewCtx = {
+    comments: [answered], replies: [{ id: 'reply', commentId: 'answer', batchId: 'batch', revisionId: 'revision', author: 'agent', text: 'Answer' }],
+    draft: null, textDrafts: {}, openTextDraft() {}, setTextDraft() {}, cancelTextDraft() {},
+    beginDraft() {}, setDraftText() {}, cancelDraft() {}, async submitDraft() { return true; },
+    async addFileComment() { return true; }, async editComment() { return true; }, async deleteComment() { return true; }, changeStatus,
+  };
+  render(<ReviewContext.Provider value={context}><CommentThread comments={[answered]} /></ReviewContext.Provider>);
+  expect(screen.getByText('answered')).toBeTruthy();
+  expect(screen.getByText('Agent')).toBeTruthy();
+  expect(screen.getByText('Answer')).toBeTruthy();
+  fireEvent.click(screen.getByText('Resolve')); expect(changeStatus).toHaveBeenCalledWith(['answer'], 'resolve');
+  fireEvent.click(screen.getByText('Reopen')); expect(changeStatus).toHaveBeenCalledWith(['answer'], 'reopen');
+});

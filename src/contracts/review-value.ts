@@ -38,7 +38,7 @@ function validateComment(value: unknown, allowLegacyLine: boolean): value is Com
     && value.path === undefined && typeof value.text === 'string';
   if (!legacyLine && !decodeCommentInput(value)) return false;
   return isNonemptyString(id) && isNonemptyString(createdAt) && Number.isFinite(Date.parse(createdAt))
-    && typeof outdated === 'boolean' && (status === 'open' || status === 'sent' || status === 'resolved');
+    && typeof outdated === 'boolean' && (status === 'open' || status === 'sent' || status === 'answered' || status === 'resolved');
 }
 
 export function isComment(value: unknown): value is Comment {

@@ -3,7 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
-import { ReviewerError, ReviewStorageError } from '../../../application/review-errors';
+import { ReviewerError, ReviewStorageError, AgentStorageError } from '../../../application/review-errors';
 import type { createReviewUseCases } from '../../../application/review';
 import type { Query, RepoInfo, RepositoryRegistry } from '../../../application/review-model';
 import type { ReviewErrorResponse } from '../../../contracts/http/review-contract';
@@ -11,14 +11,17 @@ import type { CommentStatusAction } from '../../../domain/comment';
 import type { CommentStatus } from '../../../domain/types';
 import { decodeCommentInput, isNonemptyString, isRecord } from '../../../contracts/review-value';
 import type { createSubscriptions } from './subscriptions';
+import type { createAgentReviews } from '../../../application/agent-review';
+import { AgentReviewError } from '../../../domain/agent-review';
+import { createAgentRoutes } from './agent-routes';
 
 const statusActions = {
   sent: 'confirmCopy',
   resolved: 'resolve',
   open: 'reopen',
-} satisfies Record<CommentStatus, CommentStatusAction>;
+} satisfies Record<Exclude<CommentStatus, 'answered'>, CommentStatusAction>;
 
-function isCommentStatus(value: unknown): value is CommentStatus {
+function isCommentStatus(value: unknown): value is keyof typeof statusActions {
   return typeof value === 'string' && Object.hasOwn(statusActions, value);
 }
 
@@ -33,11 +36,12 @@ const MIME: Record<string, string> = {
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon',
 };
 
-export function createHttpServer({ webDir, reviews, registry, subscriptions }: {
+export function createHttpServer({ webDir, reviews, registry, subscriptions, agentReviews }: {
   webDir: string;
   reviews: ReturnType<typeof createReviewUseCases>;
   registry: RepositoryRegistry;
   subscriptions: ReturnType<typeof createSubscriptions>;
+  agentReviews: ReturnType<typeof createAgentReviews>;
 }) {
   async function subscribe(repo: RepoInfo, res: http.ServerResponse) {
     try {
@@ -76,6 +80,13 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions }: {
     if (!isRecord(value)) throw new HttpError(400, 'Expected a JSON object');
     return value;
   }
+
+  const agentRoutes = createAgentRoutes({
+    reviews: agentReviews,
+    registerRepo: (path: string) => registry.register(path),
+    readBody,
+    send,
+  });
 
   function queryFor(url: URL): Query {
     const mode = url.searchParams.get('mode') ?? 'uncommitted';
@@ -117,6 +128,8 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions }: {
 
     if (!pathname.startsWith('/api/')) return serveStatic(pathname, res);
 
+    if (pathname.startsWith('/api/agent/')) return agentRoutes.protocol(req, res, url);
+
     if (pathname === '/api/repos') {
       if (method === 'GET') return send(res, 200, registry.list());
       if (method === 'POST') {
@@ -134,6 +147,9 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions }: {
 
     if (rest === 'events' && method === 'GET') return subscribe(repo, res);
     if (rest === 'branches' && method === 'GET') return send(res, 200, await reviews.listBranches(repo.path));
+
+    const agentReview = url.searchParams.get('review');
+    if (agentReview !== null) return agentRoutes.review(req, res, repo.id, rest, agentReview);
 
     const query = queryFor(url);
     if (rest === 'diff' && method === 'GET') return send(res, 200, await reviews.readReview(repo.path, query));
@@ -177,6 +193,11 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions }: {
       if (res.headersSent) return res.end();
       const error = e instanceof Error ? e.message : String(e);
       const reply = (status: number, code: string) => send(res, status, { error, code } satisfies ReviewErrorResponse);
+      if (e instanceof AgentReviewError) {
+        const statuses = { invalid: 400, forbidden: 403, missing: 404, conflict: 409 };
+        return reply(statuses[e.kind], `agent_review_${e.kind}`);
+      }
+      if (e instanceof AgentStorageError) return reply(500, 'agent_review_storage_invalid');
       if (e instanceof HttpError) return reply(e.status, e.code);
       if (e instanceof ReviewStorageError) return reply(e.code === 'review_unsupported_version' ? 409 : 500, e.code);
       if (e instanceof ReviewerError) return reply(400, 'git_error');
@@ -187,7 +208,7 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions }: {
   let closing: Promise<void> | undefined;
   return {
     server,
-    registerRepo: registry.register,
+    registerRepo: (path: string) => registry.register(path),
     start: (port = 0) =>
       new Promise<number>((ok, fail) => {
         server.once('error', fail);

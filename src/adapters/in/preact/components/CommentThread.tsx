@@ -14,6 +14,7 @@ function CommentItem({ c }: { c: Comment }) {
       <div class="meta">
         {where && <span class="where">{where}</span>}
         {c.status === 'sent' && <span class="badge">sent</span>}
+        {c.status === 'answered' && <span class="badge">answered</span>}
         {c.status === 'resolved' && <span class="badge">resolved</span>}
         {c.outdated && <span class="badge warn">outdated</span>}
         <span class="spacer" />
@@ -35,6 +36,9 @@ function CommentItem({ c }: { c: Comment }) {
       ) : (
         <div class="text">{c.text}</div>
       )}
+      {ctx.replies?.filter((reply) => reply.commentId === c.id).map((reply) => (
+        <div class="agent-reply" key={reply.id}><strong>Agent</strong><div class="text">{reply.text}</div></div>
+      ))}
     </div>
   );
 }

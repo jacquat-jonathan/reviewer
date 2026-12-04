@@ -6,15 +6,15 @@ type CliProcess = {
   exit(code: number): void;
 };
 
-export function createCli(review: ReviewOperation) {
+export function createCli(review: ReviewOperation, agentCommand: () => Command) {
   return async (args = process.argv.slice(2), cliProcess: CliProcess = process) => {
-    const command = new Command()
+    const classic = new Command()
       .name('review')
       .description('Start or reuse the local Reviewer server for a Git repository.')
       .argument('[path]', 'Git repository to review', '.')
       .option('--no-open', 'Print the review URL without opening a browser')
       .showHelpAfterError('Run review --help for usage.')
-      .addHelpText('after', '\nExamples:\n  review                Review the current repository\n  review ./project --no-open')
+      .addHelpText('after', '\nAgent reviews: review --agent --help\n\nExamples:\n  review                Review the current repository\n  review ./project --no-open')
       .exitOverride()
       .action(async (path: string, { open }: { open: boolean }) => {
         const r = await review(path, { open });
@@ -33,7 +33,12 @@ export function createCli(review: ReviewOperation) {
       });
 
     try {
-      await command.parseAsync(args, { from: 'user' });
+      const [first, ...remaining] = args;
+      if (first === '--agent') {
+        await agentCommand().parseAsync(remaining, { from: 'user' });
+      } else {
+        await classic.parseAsync(args, { from: 'user' });
+      }
     } catch (e) {
       if (e instanceof CommanderError) {
         cliProcess.exit(e.exitCode);

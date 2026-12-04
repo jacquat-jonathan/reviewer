@@ -14,6 +14,7 @@ const actions = ['confirmCopy', 'resolve', 'reopen'] as const;
 const matrix: Record<CommentStatus, Record<CommentStatusAction, CommentStatus>> = {
   open: { confirmCopy: 'sent', resolve: 'resolved', reopen: 'open' },
   sent: { confirmCopy: 'sent', resolve: 'resolved', reopen: 'open' },
+  answered: { confirmCopy: 'answered', resolve: 'resolved', reopen: 'open' },
   resolved: { confirmCopy: 'resolved', resolve: 'resolved', reopen: 'open' },
 };
 

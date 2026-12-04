@@ -48,6 +48,20 @@
     "src/adapters/in/preact/view-model.ts",
     "src/adapters/in/preact/components/Toolbar.tsx"
   ],
+  "agentReview": [
+    "src/application/agent-review.ts",
+    "src/domain/agent-review.ts",
+    "src/adapters/in/cli/agent-cli.ts",
+    "src/adapters/out/http/agent-cli-client.ts",
+    "src/bootstrap/agent-daemon.ts",
+    "src/adapters/out/filesystem/agent-json.ts",
+    "src/adapters/in/http/agent-routes.ts",
+    "src/adapters/out/filesystem/agent-store.ts",
+    "src/contracts/http/agent-contract.ts",
+    "src/contracts/http/agent-value.ts",
+    "src/adapters/out/http/agent-client.ts",
+    "src/bootstrap/browser.ts"
+  ],
   "theme": ["src/adapters/in/preact/useTheme.ts"],
   "httpContract": ["src/contracts/review-value.ts", "src/contracts/http/review-response.ts"],
   "sharedTypes": ["src/domain/types.ts", "src/contracts/http/review-contract.ts", "src/application/review-client.ts", "src/application/review-model.ts", "src/application/review-launch.ts"]

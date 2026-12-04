@@ -18,7 +18,7 @@ export type Anchor = {
   endLine: number;
   code: string[];
 };
-export type CommentStatus = 'open' | 'sent' | 'resolved';
+export type CommentStatus = 'open' | 'sent' | 'answered' | 'resolved';
 export type Comment = {
   id: string;
   scope: 'line' | 'file' | 'overall';

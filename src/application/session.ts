@@ -1,3 +1,4 @@
+import type { AgentReview } from '../domain/agent-review';
 import type { CommentStatusAction } from '../domain/comment';
 import type { FileDiff } from '../domain/types';
 import { buildPrompt, commentsForPrompt } from '../domain/prompt';
@@ -7,6 +8,12 @@ import type { Side } from './placement';
 
 import type { SessionClient } from './review-client';
 export type { SessionClient } from './review-client';
+
+export type AgentPort = {
+  inspect(): Promise<AgentReview>;
+  send(ids: string[]): Promise<{ batchId: string; revisionId: string }>;
+  close(): Promise<{ closed: true }>;
+};
 type TextDraft = { text: string };
 type Drafts = { line: Draft | null; lines: Record<string, Draft>; text: Record<string, TextDraft> };
 export type SessionState = {

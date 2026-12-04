@@ -5,6 +5,7 @@ export type CommentInput = Pick<Comment, 'scope' | 'text' | 'anchor' | 'path'>;
 const statusTransitions = {
   open: { confirmCopy: 'sent', resolve: 'resolved', reopen: 'open' },
   sent: { confirmCopy: 'sent', resolve: 'resolved', reopen: 'open' },
+  answered: { confirmCopy: 'answered', resolve: 'resolved', reopen: 'open' },
   resolved: { confirmCopy: 'resolved', resolve: 'resolved', reopen: 'open' },
 } satisfies Record<CommentStatus, Record<string, CommentStatus>>;
 
@@ -12,7 +13,8 @@ export type CommentStatusAction = keyof (typeof statusTransitions)['open'];
 export type CommentCommand =
   | { type: CommentStatusAction }
   | { type: 'edit'; text: string }
-  | { type: 'delete' };
+  | { type: 'delete' }
+  | { type: 'answer' };
 
 export type CommentResult =
   | { kind: 'updated' | 'unchanged'; comment: Comment }
@@ -36,7 +38,9 @@ export function applyCommentCommand(comment: Comment | undefined, command: Comme
       : { kind: 'updated', comment: { ...comment, text: command.text } };
   }
 
-  const status = statusTransitions[comment.status][command.type];
+  const status = command.type === 'answer'
+    ? (comment.status === 'sent' ? 'answered' : comment.status)
+    : statusTransitions[comment.status][command.type];
   return status === comment.status
     ? { kind: 'unchanged', comment }
     : { kind: 'updated', comment: { ...comment, status } };

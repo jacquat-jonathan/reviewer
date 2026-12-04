@@ -7,3 +7,5 @@ export class ReviewStorageError extends Error {
     super(message, { cause });
   }
 }
+
+export class AgentStorageError extends Error {}
