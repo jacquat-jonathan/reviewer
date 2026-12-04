@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Anchor, Comment, CommentStatus, FileDiff, Mode } from '../shared/types';
+import { applyCommentCommand, createComment, type CommentCommand, type CommentInput, type CommentResult } from '../domain/comment';
+import type { Comment, FileDiff, Mode } from '../shared/types';
 
 export type StoreKey = { mode: Mode; branch?: string; base?: string };
 export type StoreData = { comments: Comment[]; viewed: Record<string, string> };
-export type CommentInput = Pick<Comment, 'scope' | 'text'> & Partial<Pick<Comment, 'anchor' | 'path'>>;
 
 export function storeKey(k: StoreKey): string {
   return k.mode === 'uncommitted' ? 'uncommitted' : `branch:${k.branch ?? ''}:${k.base ?? ''}`;
@@ -51,28 +51,22 @@ export function createStore(dataDir: string) {
 
     addComment: (repo: string, key: StoreKey, input: CommentInput) =>
       mutate(repo, key, (d) => {
-        const c: Comment = {
-          id: randomUUID(), status: 'open', outdated: false, createdAt: new Date().toISOString(), ...input,
-        };
-        d.comments.push(c);
-        return c;
+        const comment = createComment(input, { id: randomUUID(), createdAt: new Date().toISOString() });
+        d.comments.push(comment);
+        return comment;
       }),
 
-    updateComment: (repo: string, key: StoreKey, id: string, patch: { text?: string; anchor?: Anchor }) =>
+    changeComments: (repo: string, key: StoreKey, ids: string[], command: CommentCommand) =>
       mutate(repo, key, (d) => {
-        const c = d.comments.find((x) => x.id === id);
-        if (c) Object.assign(c, patch);
-        return c;
-      }),
+        const results = new Map<string, CommentResult>(ids.map((id) => [id, { kind: 'missing' }]));
+        d.comments = d.comments.flatMap((comment) => {
+          if (!results.has(comment.id)) return [comment];
 
-    deleteComment: (repo: string, key: StoreKey, id: string) =>
-      mutate(repo, key, (d) => {
-        d.comments = d.comments.filter((x) => x.id !== id);
-      }),
-
-    setStatus: (repo: string, key: StoreKey, ids: string[], status: CommentStatus) =>
-      mutate(repo, key, (d) => {
-        for (const c of d.comments) if (ids.includes(c.id)) c.status = status;
+          const result = applyCommentCommand(comment, command);
+          results.set(comment.id, result);
+          return 'comment' in result ? [result.comment] : [];
+        });
+        return results;
       }),
 
     setViewed: (repo: string, key: StoreKey, path: string, hash: string | null) =>

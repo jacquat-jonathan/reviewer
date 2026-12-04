@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { changesCommentStatus } from '../../domain/comment';
 import type { Comment } from '../../shared/types';
 import { useReview } from '../review-context';
 import { CommentBox } from './CommentBox';
@@ -17,9 +18,8 @@ function CommentItem({ c }: { c: Comment }) {
         {c.outdated && <span class="badge warn">outdated</span>}
         <span class="spacer" />
         {!editing && c.status === 'open' && <button onClick={() => setEditing(true)}>Edit</button>}
-        {c.status === 'sent' && <button onClick={() => ctx.setStatus([c.id], 'open')}>Reopen</button>}
-        {c.status === 'resolved' && <button onClick={() => ctx.setStatus([c.id], 'open')}>Reopen</button>}
-        {c.status !== 'resolved' && <button onClick={() => ctx.setStatus([c.id], 'resolved')}>Resolve</button>}
+        {changesCommentStatus(c.status, 'reopen') && <button onClick={() => ctx.changeStatus([c.id], 'reopen')}>Reopen</button>}
+        {changesCommentStatus(c.status, 'resolve') && <button onClick={() => ctx.changeStatus([c.id], 'resolve')}>Resolve</button>}
         <button onClick={() => ctx.deleteComment(c.id)}>Delete</button>
       </div>
       {editing ? (

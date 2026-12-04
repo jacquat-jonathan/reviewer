@@ -14,7 +14,7 @@ function ctxWith(addFileComment: ReviewCtx['addFileComment']): ReviewCtx {
   return {
     comments: [], draft: null, beginDraft: vi.fn(), setDraftText: vi.fn(), cancelDraft: vi.fn(),
     submitDraft: vi.fn(async () => true), addFileComment, editComment: vi.fn(async () => true),
-    deleteComment: vi.fn(async () => true), setStatus: vi.fn(async () => true),
+    deleteComment: vi.fn(async () => true), changeStatus: vi.fn(async () => true),
   };
 }
 

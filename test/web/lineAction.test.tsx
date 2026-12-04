@@ -26,7 +26,7 @@ function ctx(draft: Draft | null = null): ReviewCtx {
   return {
     comments: [], draft, beginDraft: vi.fn(), setDraftText: vi.fn(), cancelDraft: vi.fn(),
     submitDraft: vi.fn(async () => true), addFileComment: vi.fn(async () => true),
-    editComment: vi.fn(async () => true), deleteComment: vi.fn(async () => true), setStatus: vi.fn(async () => true),
+    editComment: vi.fn(async () => true), deleteComment: vi.fn(async () => true), changeStatus: vi.fn(async () => true),
   };
 }
 

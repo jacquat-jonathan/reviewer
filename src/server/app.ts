@@ -9,6 +9,18 @@ import { parseDiff } from './parse';
 import { reanchor } from './anchor';
 import { createStore, type StoreKey } from './store';
 import { watchRepo } from './watch';
+import type { CommentStatusAction } from '../domain/comment';
+import type { CommentStatus } from '../shared/types';
+
+const statusActions = {
+  sent: 'confirmCopy',
+  resolved: 'resolve',
+  open: 'reopen',
+} satisfies Record<CommentStatus, CommentStatusAction>;
+
+function isCommentStatus(value: unknown): value is CommentStatus {
+  return typeof value === 'string' && Object.hasOwn(statusActions, value);
+}
 
 type Repo = { id: string; path: string; name: string };
 class HttpError extends Error {
@@ -174,19 +186,22 @@ export function createApp(opts: { dataDir: string; webDir?: string }) {
       return send(res, 200, await store.addComment(repo.path, key, { scope: b.scope, text: b.text, anchor: b.anchor, path: b.path }));
     }
     if (rest === 'comments/status' && method === 'POST') {
-      const b = await readBody(req);
-      if (!Array.isArray(b.ids) || !['open', 'sent', 'resolved'].includes(b.status))
+      const { ids, status } = (await readBody(req) ?? {}) as { ids?: unknown; status?: unknown };
+      if (!Array.isArray(ids) || !ids.every((id: unknown) => typeof id === 'string') || !isCommentStatus(status))
         throw new HttpError(400, 'ids and a valid status are required');
-      await store.setStatus(repo.path, key, b.ids, b.status);
+      await store.changeComments(repo.path, key, ids, { type: statusActions[status] });
       return send(res, 200, { ok: true });
     }
     const c = /^comments\/([^/]+)$/.exec(rest);
     if (c && method === 'PATCH') {
       const b = await readBody(req);
-      return send(res, 200, (await store.updateComment(repo.path, key, c[1], { text: b.text, anchor: b.anchor })) ?? null);
+      if (typeof b?.text !== 'string') throw new HttpError(400, 'A comment edit needs text');
+      const results = await store.changeComments(repo.path, key, [c[1]], { type: 'edit', text: b.text });
+      const result = results.get(c[1]);
+      return send(res, 200, result && 'comment' in result ? result.comment : null);
     }
     if (c && method === 'DELETE') {
-      await store.deleteComment(repo.path, key, c[1]);
+      await store.changeComments(repo.path, key, [c[1]], { type: 'delete' });
       return send(res, 200, { ok: true });
     }
     if (rest === 'viewed' && method === 'POST') {

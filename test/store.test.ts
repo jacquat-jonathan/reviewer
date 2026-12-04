@@ -34,13 +34,17 @@ describe('store', () => {
     expect(loaded.comments.map((c) => c.text)).toEqual(['kept']);
   });
 
-  it('update, delete and setStatus work', async () => {
+  it('applies comment commands and reports missing IDs', async () => {
     const s = await mk();
     const a = await s.addComment('/r', key, input('a'));
     const b = await s.addComment('/r', key, input('b'));
-    await s.updateComment('/r', key, a.id, { text: 'a2' });
-    await s.setStatus('/r', key, [a.id, b.id], 'sent');
-    await s.deleteComment('/r', key, b.id);
+    await s.changeComments('/r', key, [a.id], { type: 'edit', text: 'a2' });
+    const copied = await s.changeComments('/r', key, [a.id, b.id, b.id, 'missing'], { type: 'confirmCopy' });
+    expect([...copied.keys()]).toEqual([a.id, b.id, 'missing']);
+    expect(copied.get(a.id)?.kind).toBe('updated');
+    expect(copied.get('missing')).toEqual({ kind: 'missing' });
+    const deleted = await s.changeComments('/r', key, [b.id], { type: 'delete' });
+    expect(deleted.get(b.id)).toEqual({ kind: 'deleted' });
     const { comments } = await s.load('/r', key);
     expect(comments).toHaveLength(1);
     expect(comments[0]).toMatchObject({ text: 'a2', status: 'sent' });

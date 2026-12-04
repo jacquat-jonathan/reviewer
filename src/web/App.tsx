@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { CommentStatus, FileDiff } from '../shared/types';
-import { buildPrompt } from '../shared/prompt';
+import type { FileDiff } from '../shared/types';
+import { buildPrompt, commentsForPrompt } from '../shared/prompt';
 import { api, subscribe, type Branches, type DiffResponse, type Query, type RepoInfo } from './api';
 import { CommentBox } from './components/CommentBox';
 import { Toolbar } from './components/Toolbar';
@@ -8,7 +8,7 @@ import { CommentThread } from './components/CommentThread';
 import { DiffView, type Layout } from './components/DiffView';
 import { FileList } from './components/FileList';
 import { LineHint } from './components/LineHint';
-import { visibleComments } from './lifecycle';
+import { visibleComments } from './comment-visibility';
 import { startDraft } from './draft';
 import { runAction } from './action';
 import { createLatest } from './latest';
@@ -126,7 +126,7 @@ export function App() {
 
   const all = data?.comments ?? [];
   const visible = visibleComments(all, showResolved);
-  const open = all.filter((c) => c.status === 'open');
+  const open = commentsForPrompt(all);
   const repo = repos.find((r) => r.id === repoId);
 
   const ctx: ReviewCtx = {
@@ -148,7 +148,7 @@ export function App() {
     addFileComment: (path, text) => run(() => api.addComment(repoId!, query, { scope: 'file', path, text })),
     editComment: (id, text) => run(() => api.editComment(repoId!, query, id, text)),
     deleteComment: (id) => run(() => api.deleteComment(repoId!, query, id)),
-    setStatus: (ids: string[], status: CommentStatus) => run(() => api.setStatus(repoId!, query, ids, status)),
+    changeStatus: (ids, action) => run(() => api.changeCommentStatus(repoId!, query, ids, action)),
   };
 
   const copyPrompt = async () => {
@@ -162,7 +162,7 @@ export function App() {
       setError('Could not copy to the clipboard. Nothing was marked as sent.');
       return;
     }
-    await run(() => api.setStatus(repoId!, query, open.map((c) => c.id), 'sent'));
+    await ctx.changeStatus(open.map((c) => c.id), 'confirmCopy');
   };
 
   const overall = visible.filter((c) => c.scope === 'overall');

@@ -1,4 +1,5 @@
 import type { Comment, Mode } from './types';
+import { changesCommentStatus } from '../domain/comment';
 
 export type PromptContext = { repoName: string; mode: Mode; base?: string; branch?: string };
 
@@ -14,9 +15,13 @@ function describeMode(ctx: PromptContext): string {
     : `branch ${ctx.branch ?? '(current)'} against ${ctx.base ?? 'its base'}`;
 }
 
+export function commentsForPrompt(comments: Comment[]): Comment[] {
+  return comments.filter((comment) => changesCommentStatus(comment.status, 'confirmCopy'));
+}
+
 /** Turn the open comments into a prompt the developer pastes into an AI tool. */
 export function buildPrompt(ctx: PromptContext, comments: Comment[]): string {
-  const open = comments.filter((c) => c.status === 'open');
+  const open = commentsForPrompt(comments);
   if (open.length === 0) return '';
 
   const parts: string[] = [

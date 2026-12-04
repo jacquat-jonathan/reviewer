@@ -1,3 +1,4 @@
+import type { CommentStatusAction } from '../domain/comment';
 import type { Anchor, Comment, CommentStatus, FileDiff, Mode } from '../shared/types';
 
 export type RepoInfo = { id: string; path: string; name: string };
@@ -20,6 +21,12 @@ const json = (method: string, body: unknown): RequestInit => ({
 const qs = (q: Query) => `?mode=${q.mode}${q.base ? `&base=${encodeURIComponent(q.base)}` : ''}`;
 const r = (id: string) => `/api/repos/${id}`;
 
+const statusByAction = {
+  confirmCopy: 'sent',
+  resolve: 'resolved',
+  reopen: 'open',
+} satisfies Record<CommentStatusAction, CommentStatus>;
+
 export const api = {
   repos: () => call<RepoInfo[]>('/api/repos'),
   addRepo: (path: string) => call<{ id: string }>('/api/repos', json('POST', { path })),
@@ -27,11 +34,11 @@ export const api = {
   diff: (id: string, q: Query) => call<DiffResponse>(`${r(id)}/diff${qs(q)}`),
   addComment: (id: string, q: Query, c: NewComment) => call<Comment>(`${r(id)}/comments${qs(q)}`, json('POST', c)),
   editComment: (id: string, q: Query, cid: string, text: string) =>
-    call<Comment>(`${r(id)}/comments/${cid}${qs(q)}`, json('PATCH', { text })),
+    call<Comment | null>(`${r(id)}/comments/${cid}${qs(q)}`, json('PATCH', { text })),
   deleteComment: (id: string, q: Query, cid: string) =>
     call<{ ok: true }>(`${r(id)}/comments/${cid}${qs(q)}`, { method: 'DELETE' }),
-  setStatus: (id: string, q: Query, ids: string[], status: CommentStatus) =>
-    call<{ ok: true }>(`${r(id)}/comments/status${qs(q)}`, json('POST', { ids, status })),
+  changeCommentStatus: (id: string, q: Query, ids: string[], action: CommentStatusAction) =>
+    call<{ ok: true }>(`${r(id)}/comments/status${qs(q)}`, json('POST', { ids, status: statusByAction[action] })),
   setViewed: (id: string, q: Query, path: string, hash: string | null) =>
     call<{ ok: true }>(`${r(id)}/viewed${qs(q)}`, json('POST', { path, hash })),
 };

@@ -1,6 +1,7 @@
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { Comment, CommentStatus, FileDiff } from '../shared/types';
+import type { CommentStatusAction } from '../domain/comment';
+import type { Comment, FileDiff } from '../shared/types';
 import type { Draft } from './draft';
 import type { Side } from './placement';
 
@@ -17,7 +18,7 @@ export type ReviewCtx = {
   addFileComment(path: string, text: string): Promise<boolean>;
   editComment(id: string, text: string): Promise<boolean>;
   deleteComment(id: string): Promise<boolean>;
-  setStatus(ids: string[], status: CommentStatus): Promise<boolean>;
+  changeStatus(ids: string[], action: CommentStatusAction): Promise<boolean>;
 };
 
 export const ReviewContext = createContext<ReviewCtx>(null as unknown as ReviewCtx);

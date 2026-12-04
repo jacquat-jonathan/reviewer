@@ -116,6 +116,48 @@ describe('app', () => {
     expect(d.comments).toEqual([]);
   });
 
+  it('edits line text without changing anchor or status', async () => {
+    const s = await setup();
+    await s.repo.write('a.txt', 'two\n');
+    const url = `/api/repos/${s.id}`;
+    const anchor = { path: 'a.txt', side: 'new', startLine: 1, endLine: 1, code: ['two'] };
+    const { body: comment } = await s.post(`${url}/comments`, { scope: 'line', text: 'before', anchor });
+    expect(comment).toMatchObject({ id: expect.any(String), scope: 'line', anchor });
+    await s.post(`${url}/comments/status`, { ids: [comment.id], status: 'resolved' });
+
+    const edited = await s.post(`${url}/comments/${comment.id}`, { text: 'after' }, 'PATCH');
+    const expected = { ...comment, text: 'after', status: 'resolved' };
+    expect(edited).toEqual({ status: 200, body: expected });
+    expect((await s.api(`${url}/diff`)).body.comments).toEqual([expected]);
+  });
+
+  it('keeps the response contract for mutations targeting a missing comment', async () => {
+    const s = await setup();
+    const url = `/api/repos/${s.id}/comments/missing`;
+    expect(await s.post(url, { text: 'edited' }, 'PATCH')).toEqual({ status: 200, body: null });
+    expect(await s.api(url, { method: 'DELETE' })).toEqual({ status: 200, body: { ok: true } });
+  });
+
+  it('confirms only the copied comments and preserves a resolution made during copy', async () => {
+    const s = await setup();
+    const url = `/api/repos/${s.id}`;
+    const create = async (text: string) => (await s.post(`${url}/comments`, { scope: 'overall', text })).body.id as string;
+    const setStatus = (ids: string[], status: string) => s.post(`${url}/comments/status`, { ids, status });
+    const copied = await create('copied');
+    const resolved = await create('resolved while copying');
+    await setStatus([resolved], 'resolved');
+    const added = await create('added while copying');
+
+    expect(await setStatus([copied, resolved, 'missing'], 'sent')).toEqual({ status: 200, body: { ok: true } });
+    expect((await s.api(`${url}/diff`)).body.comments).toMatchObject([
+      { id: copied, status: 'sent' }, { id: resolved, status: 'resolved' }, { id: added, status: 'open' },
+    ]);
+    expect(await setStatus([resolved], 'open')).toEqual({ status: 200, body: { ok: true } });
+    expect((await s.api(`${url}/diff`)).body.comments).toMatchObject([
+      { id: copied, status: 'sent' }, { id: resolved, status: 'open' }, { id: added, status: 'open' },
+    ]);
+  });
+
   it('viewed tick can be set and cleared', async () => {
     const s = await setup();
     await s.repo.write('a.txt', 'two\n');
