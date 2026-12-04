@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommentCommand, changesCommentStatus, createComment, type CommentStatusAction } from '../../src/domain/comment';
-import type { Comment, CommentStatus } from '../../src/shared/types';
+import type { Comment, CommentStatus } from '../../src/domain/types';
 
 const identity = { id: 'review-comment', createdAt: '2026-12-03T00:00:00.000Z' };
 const input = {

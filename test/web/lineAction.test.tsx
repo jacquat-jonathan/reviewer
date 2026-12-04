@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/preact';
-import { UnifiedFile } from '../../src/web/components/UnifiedFile';
-import { SplitFile } from '../../src/web/components/SplitFile';
-import { ReviewContext, type Draft, type ReviewCtx } from '../../src/web/review-context';
-import type { FileDiff } from '../../src/shared/types';
+import { UnifiedFile } from '../../src/adapters/in/preact/components/UnifiedFile';
+import { SplitFile } from '../../src/adapters/in/preact/components/SplitFile';
+import { ReviewContext, type Draft, type ReviewCtx } from '../../src/adapters/in/preact/review-context';
+import type { FileDiff } from '../../src/domain/types';
 
 afterEach(cleanup);
 
@@ -22,12 +22,12 @@ const file: FileDiff = {
   }],
 };
 
-function ctx(draft: Draft | null = null): ReviewCtx {
+function ctx(draft: Draft | null = null) {
   return {
     comments: [], draft, beginDraft: vi.fn(), setDraftText: vi.fn(), cancelDraft: vi.fn(),
     submitDraft: vi.fn(async () => true), addFileComment: vi.fn(async () => true),
     editComment: vi.fn(async () => true), deleteComment: vi.fn(async () => true), changeStatus: vi.fn(async () => true),
-  };
+  } satisfies ReviewCtx;
 }
 
 function show(view: 'unified' | 'split', c: ReviewCtx) {

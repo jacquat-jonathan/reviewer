@@ -1,9 +1,11 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import http from 'node:http';
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../src/server/app';
+import { createApp } from '../src/bootstrap/server';
+import { ReviewStorageError } from '../src/adapters/out/filesystem/review-json';
+import { legacyReview, saveReview } from './helpers/savedReview';
 import { makeTmpRepo } from './helpers/tmpRepo';
 
 const closers: Array<() => Promise<void>> = [];
@@ -11,9 +13,13 @@ afterEach(async () => {
   while (closers.length) await closers.pop()!();
 });
 
-async function setup(files: Record<string, string> = { 'a.txt': 'one\n' }) {
+async function setup(
+  files: Record<string, string> = { 'a.txt': 'one\n' },
+  options: Omit<Parameters<typeof createApp>[0], 'dataDir'> = {},
+) {
   const repo = await makeTmpRepo(files);
-  const app = createApp({ dataDir: await mkdtemp(join(tmpdir(), 'reviewer-data-')) });
+  const dataDir = await mkdtemp(join(tmpdir(), 'reviewer-data-'));
+  const app = createApp({ dataDir, ...options });
   const port = await app.start(0);
   closers.push(() => app.close());
   const base = `http://127.0.0.1:${port}`;
@@ -24,7 +30,7 @@ async function setup(files: Record<string, string> = { 'a.txt': 'one\n' }) {
   };
   const post = (path: string, body: unknown, method = 'POST') =>
     api(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  return { repo, app, base, id, api, post, port };
+  return { repo, app, base, id, api, post, port, dataDir };
 }
 
 /** Resolves true if an SSE "changed" event arrives within ms, else false. */
@@ -156,6 +162,169 @@ describe('app', () => {
     expect((await s.api(`${url}/diff`)).body.comments).toMatchObject([
       { id: copied, status: 'sent' }, { id: resolved, status: 'open' }, { id: added, status: 'open' },
     ]);
+  });
+
+  it('loads and edits a historical anchored review through the real HTTP and disk adapters', async () => {
+    const s = await setup();
+    await s.repo.write('a.txt', 'two\n');
+    const url = `/api/repos/${s.id}`;
+    const raw = await legacyReview();
+    const pathname = await saveReview(s.dataDir, s.repo.dir, raw);
+    const first = await s.api(`${url}/diff`);
+    const original = JSON.parse(raw).comments[0];
+    expect(first.status).toBe(200);
+    expect(first.body.comments).toEqual([original]);
+    expect(await readFile(pathname, 'utf8')).toBe(raw);
+
+    const expected = { ...original, text: 'Edited over HTTP' };
+    expect(await s.post(`${url}/comments/legacy-line`, { text: expected.text }, 'PATCH')).toEqual({ status: 200, body: expected });
+    expect((await s.api(`${url}/diff`)).body.comments).toEqual([expected]);
+    expect(JSON.parse(await readFile(pathname, 'utf8'))).toEqual({ version: 1, comments: [expected], viewed: {} });
+  });
+
+  it('loads and updates a legacy line comment whose original editor removed its anchor', async () => {
+    const s = await setup();
+    const url = `/api/repos/${s.id}`;
+    const original = JSON.parse(await legacyReview()).comments[0];
+    const comment = { ...original, anchor: undefined, text: 'Edited by the previous reviewer' };
+    const sibling = { ...original, id: 'sibling', scope: 'overall', anchor: undefined, text: 'Keep this comment' };
+    const raw = JSON.stringify({ comments: [comment, sibling], viewed: {} });
+    const saved = JSON.parse(raw);
+    const pathname = await saveReview(s.dataDir, s.repo.dir, raw);
+    const first = await s.api(`${url}/diff`);
+    expect(first.status).toBe(200);
+    expect(first.body.comments).toEqual(saved.comments);
+    expect(await readFile(pathname, 'utf8')).toBe(raw);
+
+    const text = 'Updated without a line location';
+    const result = await s.post(`${url}/comments/${comment.id}`, { text }, 'PATCH');
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual({ ...saved.comments[0], text });
+    const comments = [result.body, saved.comments[1]];
+    expect((await s.api(`${url}/diff`)).body.comments).toEqual(comments);
+    expect(JSON.parse(await readFile(pathname, 'utf8'))).toEqual({ version: 1, comments, viewed: {} });
+  });
+
+  it.each([
+    ['{', 500, 'review_invalid'],
+    ['{"version":2}', 409, 'review_unsupported_version'],
+  ])('rejects a bad saved review on HTTP read and mutation (%s)', async (raw, status, code) => {
+    const s = await setup();
+    const url = `/api/repos/${s.id}`;
+    const pathname = await saveReview(s.dataDir, s.repo.dir, raw);
+    const expected = { status, body: { code, error: expect.any(String) } };
+    expect(await s.api(`${url}/diff`)).toEqual(expected);
+    expect(await s.post(`${url}/comments`, { scope: 'overall', text: 'new' })).toEqual(expected);
+    expect(await readFile(pathname, 'utf8')).toBe(raw);
+  });
+
+  it('exposes a stable access-denied error when review storage cannot be read', async () => {
+    const s = await setup(undefined, {
+      storage: { update: async () => { throw new ReviewStorageError('review_access_denied', 'Permission denied'); } },
+    });
+    expect(await s.api(`/api/repos/${s.id}/diff`)).toEqual({
+      status: 500, body: { code: 'review_access_denied', error: 'Permission denied' },
+    });
+  });
+
+  it('validates query, JSON body and mutation payloads before changing a review', async () => {
+    const s = await setup();
+    const url = `/api/repos/${s.id}`;
+    const invalid = { status: 400, body: { code: 'invalid_request', error: expect.any(String) } };
+    expect(await s.api(`${url}/diff?mode=unsupported`)).toEqual(invalid);
+    expect(await s.api(`${url}/diff?mode=branch`)).toEqual(invalid);
+    expect(await s.post('/api/repos', { path: '' })).toEqual(invalid);
+    expect(await s.post(`${url}/comments`, null)).toEqual(invalid);
+    expect(await s.post(`${url}/comments`, { scope: 'file', text: 'missing path' })).toEqual(invalid);
+    expect(await s.post(`${url}/comments`, { scope: 'line', text: 'missing anchor' })).toEqual(invalid);
+    expect(await s.post(`${url}/comments`, { scope: 'line', text: 'partial anchor', anchor: { path: 'a.txt' } })).toEqual(invalid);
+    expect(await s.post(`${url}/comments/status`, { ids: false, status: 'sent' })).toEqual(invalid);
+    expect(await s.post(`${url}/comments/status`, { ids: [0], status: 'sent' })).toEqual(invalid);
+    expect(await s.post(`${url}/comments/status`, { ids: ['legacy-line'], status: 'toString' })).toEqual(invalid);
+    expect(await s.post(`${url}/comments/status`, { ids: ['legacy-line'], status: null })).toEqual(invalid);
+    expect(await s.post(`${url}/comments/legacy-line`, { text: 4 }, 'PATCH')).toEqual(invalid);
+    expect(await s.post(`${url}/viewed`, { hash: 'hash' })).toEqual(invalid);
+    expect(await s.post(`${url}/viewed`, { path: 'a.txt', hash: true })).toEqual(invalid);
+    const headers = { 'content-type': 'application/json' };
+    expect(await s.api(`${url}/comments`, { method: 'POST', headers, body: '{' })).toEqual(invalid);
+    expect(await s.api(`${url}/comments`, { method: 'POST', headers })).toEqual(invalid);
+    expect((await s.api(`${url}/diff`)).body.comments).toEqual([]);
+  });
+
+  it('returns structured 404s for unknown API paths', async () => {
+    const s = await setup();
+    const expected = { status: 404, body: { code: 'not_found', error: expect.any(String) } };
+    expect(await s.api('/api/unknown')).toEqual(expected);
+    expect(await s.api(`/api/repos/${s.id}/unknown`)).toEqual(expected);
+  });
+
+  it('reports watcher initialization failure and allows a later SSE client to reconnect', async () => {
+    let attempts = 0;
+    const s = await setup(undefined, { startWatch: () => {
+      attempts++;
+      const ready = attempts === 1 ? Promise.reject(new Error('watcher failed')) : Promise.resolve();
+      return { ready, close: async () => undefined };
+    } });
+    const url = `/api/repos/${s.id}/events`;
+    expect(await s.api(url)).toEqual({ status: 503, body: { code: 'watch_unavailable', error: expect.any(String) } });
+    const res = await fetch(s.base + url);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('text/event-stream');
+    await res.body?.cancel();
+    expect(attempts).toBe(2);
+  });
+
+  it('delivers one watcher notification to both live SSE streams', async () => {
+    let notify: () => void = () => undefined;
+    let opened = 0;
+    let closed = 0;
+    const s = await setup(undefined, { startWatch: (_path, listener) => {
+      opened++;
+      notify = listener;
+      listener();
+      return { ready: Promise.resolve(), close: async () => { closed++; } };
+    } });
+    const endpoint = `${s.base}/api/repos/${s.id}/events`;
+    const responses = await Promise.all([fetch(endpoint), fetch(endpoint)]);
+    const readers = responses.map((response) => response.body!.getReader());
+    try {
+      expect(opened).toBe(1);
+      const decoder = new TextDecoder();
+      for (const reader of readers) {
+        expect(decoder.decode((await reader.read()).value)).toContain(': connected');
+      }
+      notify();
+      for (const reader of readers) {
+        expect(decoder.decode((await reader.read()).value)).toContain('event: changed');
+      }
+    } finally {
+      await Promise.all(readers.map((reader) => reader.cancel()));
+      await s.app.close();
+    }
+    expect(closed).toBe(1);
+  });
+
+  it('logs a watcher close failure while shutting down an active stream', async () => {
+    const failure = new Error('could not close');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const s = await setup(undefined, {
+        startWatch: () => ({ ready: Promise.resolve(), close: async () => { throw failure; } }),
+      });
+      const response = await fetch(`${s.base}/api/repos/${s.id}/events`);
+      expect(response.status).toBe(200);
+      await s.app.close();
+      expect(log).toHaveBeenCalledWith('reviewer: could not close watcher:', failure);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('reports unexpected adapter failures without pretending the review is empty', async () => {
+    const s = await setup(undefined, { storage: { update: async () => { throw new Error('unexpected failure'); } } });
+    expect(await s.api(`/api/repos/${s.id}/diff`)).toEqual({
+      status: 500, body: { code: 'internal_error', error: 'unexpected failure' },
+    });
   });
 
   it('viewed tick can be set and cleared', async () => {

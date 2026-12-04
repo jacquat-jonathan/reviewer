@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createLatest } from '../../src/web/latest';
+import { createLatest } from '../../src/application/latest';
 
 describe('createLatest', () => {
   it('only the most recent request is current', () => {

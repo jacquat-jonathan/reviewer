@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/preact';
-import { CommentBox } from '../../src/web/components/CommentBox';
+import { CommentBox } from '../../src/adapters/in/preact/components/CommentBox';
 
 afterEach(cleanup);
 

@@ -8,14 +8,17 @@
   },
   "scripts": {
     "test": "vitest run",
-    "dev": "tsx src/server/cli.ts",
-    "build": "vite build"
+    "dev": "tsx src/bootstrap/cli.ts",
+    "build": "vite build",
+    "lint:architecture": "oxlint src/domain src/application",
+    "pretest": "npm run lint:architecture"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
     "@testing-library/preact": "^3.2.6",
     "@types/node": "^26.6.11",
     "jsdom": "^31.0.1",
+    "oxlint": "1.96.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/preact';
-import { LineHint } from '../../src/web/components/LineHint';
+import { LineHint } from '../../src/adapters/in/preact/components/LineHint';
 
 afterEach(cleanup);
 

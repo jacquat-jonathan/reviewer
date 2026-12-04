@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/preact';
-import { useTheme } from '../../src/web/useTheme';
+import { useTheme } from '../../src/adapters/in/preact/useTheme';
 
 function Probe() {
   const [theme, toggle] = useTheme();

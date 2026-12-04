@@ -1,4 +1,4 @@
-import type { Comment, CommentStatus } from '../shared/types';
+import type { Comment, CommentStatus } from './types';
 
 export type CommentInput = Pick<Comment, 'scope' | 'text' | 'anchor' | 'path'>;
 

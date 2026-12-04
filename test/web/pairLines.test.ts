@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { pairLines } from '../../src/web/pairLines';
-import type { Hunk, Line } from '../../src/shared/types';
+import { pairLines } from '../../src/adapters/in/preact/pairLines';
+import type { Hunk, Line } from '../../src/domain/types';
 
 const del = (o: number, text: string): Line => ({ kind: 'del', oldNo: o, text });
 const add = (n: number, text: string): Line => ({ kind: 'add', newNo: n, text });

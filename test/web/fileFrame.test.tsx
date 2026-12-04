@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/preact';
-import { FileFrame } from '../../src/web/components/FileFrame';
-import { ReviewContext, type ReviewCtx } from '../../src/web/review-context';
-import type { FileDiff } from '../../src/shared/types';
+import { FileFrame } from '../../src/adapters/in/preact/components/FileFrame';
+import { ReviewContext, type ReviewCtx } from '../../src/adapters/in/preact/review-context';
+import type { FileDiff } from '../../src/domain/types';
 
 afterEach(cleanup);
 

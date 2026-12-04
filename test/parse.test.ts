@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDiff } from '../src/server/parse';
+import { parseDiff } from '../src/adapters/out/git/parse';
 
 const modified = `diff --git a/src/A.kt b/src/A.kt
 index 111..222 100644

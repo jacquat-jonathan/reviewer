@@ -3,7 +3,7 @@ import net from 'node:net';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { review } from '../src/server/cli';
+import { review } from '../src/bootstrap/cli';
 import { makeTmpRepo } from './helpers/tmpRepo';
 
 const closers: Array<() => Promise<void>> = [];

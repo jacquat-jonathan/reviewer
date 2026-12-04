@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { startDraft } from '../../src/web/draft';
-import type { FileDiff, Line } from '../../src/shared/types';
+import { startDraft } from '../../src/application/draft';
+import type { FileDiff, Line } from '../../src/domain/types';
 
 const add = (n: number, text: string): Line => ({ kind: 'add', newNo: n, text });
 const file = (lines: Line[]): FileDiff => ({

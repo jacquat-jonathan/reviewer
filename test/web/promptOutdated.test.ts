@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildPrompt } from '../../src/shared/prompt';
-import type { Comment } from '../../src/shared/types';
+import { buildPrompt } from '../../src/domain/prompt';
+import type { Comment } from '../../src/domain/types';
 
 const ctx = { repoName: 'migrosapp', mode: 'uncommitted' as const };
 const line = (outdated: boolean): Comment => ({

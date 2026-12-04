@@ -1,0 +1,69 @@
+import { Fragment } from 'preact';
+import type { FileDiff } from '../../../../domain/types';
+import { highlightLine } from '../highlight';
+import { describeDraft, inDraftRange } from '../../../../application/draft';
+import { lineKey, placeComments, type Placement } from '../../../../application/placement';
+import { useReview } from '../review-context';
+import { CommentBox } from './CommentBox';
+import { CommentThread } from './CommentThread';
+import { FileFrame, RANGE_HINT } from './FileFrame';
+import { LineAction } from './LineAction';
+
+const SIGN = { add: '+', del: '−', context: '' } as const;
+
+function DiffTable({ file, placement }: { file: FileDiff; placement: Placement }) {
+  const ctx = useReview();
+  const d = ctx.draft;
+  return (
+    <div class="diff">
+      {file.hunks.map((h, i) => (
+        <div key={i}>
+          <div class="hunk-head">{h.header}</div>
+          {h.lines.map((l, j) => {
+            const threads = [
+              ...(l.oldNo !== undefined ? placement.byLine[lineKey('old', l.oldNo)] ?? [] : []),
+              ...(l.newNo !== undefined ? placement.byLine[lineKey('new', l.newNo)] ?? [] : []),
+            ];
+            const draftHere = !!d && d.path === file.path && (d.side === 'old' ? l.oldNo === d.end : l.newNo === d.end);
+            const selected =
+              (l.newNo !== undefined && inDraftRange(d, file.path, 'new', l.newNo)) ||
+              (l.oldNo !== undefined && inDraftRange(d, file.path, 'old', l.oldNo));
+            return (
+              <Fragment key={j}>
+                <div class={`row ${l.kind}${selected ? ' selected' : ''}`}>
+                  {l.newNo !== undefined ? (
+                    <LineAction file={file} side="new" no={l.newNo} />
+                  ) : (
+                    l.oldNo !== undefined && <LineAction file={file} side="old" no={l.oldNo} />
+                  )}
+                  <span class={`no${l.oldNo !== undefined ? ' clickable' : ''}`} title="Comment on this line (shift-click to extend)"
+                    onClick={(e) => l.oldNo !== undefined && ctx.beginDraft(file, 'old', l.oldNo, e.shiftKey)}>{l.oldNo ?? ''}</span>
+                  <span class={`no${l.newNo !== undefined ? ' clickable' : ''}`} title="Comment on this line (shift-click to extend)"
+                    onClick={(e) => l.newNo !== undefined && ctx.beginDraft(file, 'new', l.newNo, e.shiftKey)}>{l.newNo ?? ''}</span>
+                  <span class="sign">{SIGN[l.kind]}</span>
+                  <code class="code" dangerouslySetInnerHTML={{ __html: highlightLine(file.path, l.text.replace(/\r$/, '')) || ' ' }} />
+                </div>
+                {threads.length > 0 && <div class="row-extra"><CommentThread comments={threads} /></div>}
+                {draftHere && (
+                  <div class="row-extra">
+                    <CommentBox heading={describeDraft(d!)} hint={RANGE_HINT} notice={d?.notice} initial={d?.text} onTextChange={ctx.setDraftText} onCancel={ctx.cancelDraft} onSubmit={(t) => ctx.submitDraft(t)} />
+                  </div>
+                )}
+              </Fragment>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function UnifiedFile({ file, index }: { file: FileDiff; index: number }) {
+  const ctx = useReview();
+  const placement = placeComments(file, ctx.comments);
+  return (
+    <FileFrame file={file} index={index} placement={placement}>
+      <DiffTable file={file} placement={placement} />
+    </FileFrame>
+  );
+}

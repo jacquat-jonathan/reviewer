@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildPrompt } from '../src/shared/prompt';
-import type { Comment } from '../src/shared/types';
+import { buildPrompt } from '../src/domain/prompt';
+import type { Comment } from '../src/domain/types';
 
 const ctx = { repoName: 'migrosapp', mode: 'uncommitted' as const };
 const base = { status: 'open' as const, outdated: false, createdAt: 'x' };
@@ -32,6 +32,11 @@ describe('buildPrompt', () => {
     expect(p).toContain('Lines 40-41 (new)');
     expect(p).toContain('```\na\nb\n```');
     expect(p).toContain('handle discounts');
+  });
+
+  it('includes a historical line comment without inventing a location', () => {
+    const comment = { ...line('legacy', 'Keep this review feedback'), anchor: undefined };
+    expect(buildPrompt(ctx, [comment])).toContain('## Unplaced line comments\n- Keep this review feedback');
   });
 
   it('renders a single line as "Line N"', () => {

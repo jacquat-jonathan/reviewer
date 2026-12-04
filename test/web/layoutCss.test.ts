@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const css = readFileSync(resolve('src/web/theme.css'), 'utf8');
+const css = readFileSync(resolve('src/adapters/in/preact/theme.css'), 'utf8');
 
 /** The declarations of the rule whose selector is exactly `selector` (single-block rules only). */
 function rule(selector: string): string {

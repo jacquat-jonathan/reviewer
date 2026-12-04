@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { highlightLine, langFor } from '../../src/web/highlight';
+import { highlightLine, langFor } from '../../src/adapters/in/preact/highlight';
 
 describe('highlight', () => {
   it('maps extensions to languages', () => {

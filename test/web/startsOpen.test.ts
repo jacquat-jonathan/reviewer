@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { startsOpen } from '../../src/web/placement';
-import type { Comment, FileDiff } from '../../src/shared/types';
+import { startsOpen } from '../../src/application/placement';
+import type { Comment, FileDiff } from '../../src/domain/types';
 
 const file = (collapsedByDefault: boolean): FileDiff => ({
   path: 'Podfile.lock', status: 'modified', added: 1, removed: 1, hunks: [], collapsedByDefault, hash: 'h',

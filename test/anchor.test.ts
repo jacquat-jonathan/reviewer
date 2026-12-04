@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { reanchor } from '../src/server/anchor';
-import type { Comment, FileDiff, Line } from '../src/shared/types';
+import { reanchor } from '../src/domain/anchor';
+import type { Comment, FileDiff, Line } from '../src/domain/types';
 
 function file(path: string, lines: Line[]): FileDiff {
   return {
@@ -37,12 +37,25 @@ describe('reanchor', () => {
     expect(reanchor(lineComment(2, ['x']), []).outdated).toBe(true);
     const fileScope: Comment = { id: 'f', scope: 'file', path: 'Gone.kt', text: 't', status: 'open', outdated: false, createdAt: 'x' };
     expect(reanchor(fileScope, []).outdated).toBe(true);
+    expect(reanchor(fileScope, [file('Gone.kt', [])]).outdated).toBe(false);
   });
 
   it('picks the occurrence nearest the old position', () => {
     const c = lineComment(10, ['dup']);
     const f = file('A.kt', [add(1, 'dup'), add(9, 'dup'), add(20, 'dup')]);
     expect(reanchor(c, [f]).anchor).toMatchObject({ startLine: 9 });
+  });
+
+  it('follows old-side lines and ignores rows that exist only on the new side', () => {
+    const original = lineComment(2, ['target']);
+    const comment: Comment = { ...original, anchor: { ...original.anchor!, side: 'old' } };
+    const f = file('A.kt', [add(2, 'target'), ctx(4, 3, 'target')]);
+    expect(reanchor(comment, [f]).anchor).toMatchObject({ startLine: 4, endLine: 4, side: 'old' });
+  });
+
+  it('leaves incomplete line comments untouched for tolerant callers', () => {
+    const original: Comment = { ...lineComment(2, ['target']), anchor: undefined };
+    expect(reanchor(original, [])).toBe(original);
   });
 
   it('overall comments are never outdated', () => {

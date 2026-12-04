@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { runAction } from '../../src/web/action';
+import { runAction } from '../../src/application/action';
 
 describe('runAction', () => {
   it('returns true and reloads after a successful action', async () => {

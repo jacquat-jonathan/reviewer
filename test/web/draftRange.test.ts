@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { describeDraft, inDraftRange, type Draft } from '../../src/web/draft';
+import { describeDraft, inDraftRange, type Draft } from '../../src/application/draft';
 
 const d: Draft = { path: 'A.kt', side: 'new', start: 12, end: 14, code: ['a', 'b', 'c'], text: '' };
 

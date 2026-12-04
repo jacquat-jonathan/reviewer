@@ -7,6 +7,6 @@ describe('vite config', () => {
   });
 
   it('builds into dist/web, where the server looks for the page', () => {
-    expect(config.build?.outDir).toBe('../../dist/web');
+    expect(config.build?.outDir).toBe('../../../../dist/web');
   });
 });

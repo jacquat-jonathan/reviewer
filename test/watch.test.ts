@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeTmpRepo } from './helpers/tmpRepo';
-import { watchRepo } from '../src/server/watch';
+import { watchRepo } from '../src/adapters/out/filesystem/watch';
 
 describe('watchRepo', () => {
   it('survives a watcher error instead of crashing the process', async () => {

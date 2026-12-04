@@ -1,0 +1,57 @@
+import type { Comment, Mode } from './types';
+import { changesCommentStatus } from './comment';
+
+export type PromptContext = { repoName: string; mode: Mode; base?: string; branch?: string };
+
+function fenced(code: string[]): string {
+  const longest = Math.max(0, ...code.flatMap((l) => [...l.matchAll(/`+/g)].map((m) => m[0].length)));
+  const fence = '`'.repeat(Math.max(3, longest + 1));
+  return `${fence}\n${code.join('\n')}\n${fence}`;
+}
+
+function describeMode(ctx: PromptContext): string {
+  return ctx.mode === 'uncommitted'
+    ? 'uncommitted changes against HEAD'
+    : `branch ${ctx.branch ?? '(current)'} against ${ctx.base ?? 'its base'}`;
+}
+
+export function commentsForPrompt(comments: Comment[]): Comment[] {
+  return comments.filter((comment) => changesCommentStatus(comment.status, 'confirmCopy'));
+}
+
+/** Turn the open comments into a prompt the developer pastes into an AI tool. */
+export function buildPrompt(ctx: PromptContext, comments: Comment[]): string {
+  const open = commentsForPrompt(comments);
+  if (open.length === 0) return '';
+
+  const parts: string[] = [
+    `Please address the following review comments on the ${describeMode(ctx)} in ${ctx.repoName}.`,
+  ];
+
+  const overall = open.filter((c) => c.scope === 'overall');
+  if (overall.length) parts.push(['## General', ...overall.map((c) => `- ${c.text}`)].join('\n'));
+
+  const unplaced = open.filter((c) => c.scope === 'line' && !c.anchor);
+  if (unplaced.length) parts.push(['## Unplaced line comments', ...unplaced.map((c) => `- ${c.text}`)].join('\n'));
+
+  const byFile = new Map<string, Comment[]>();
+  for (const c of open) {
+    if (c.scope === 'overall') continue;
+    const path = c.scope === 'file' ? c.path : c.anchor?.path;
+    if (path === undefined) continue;
+    byFile.set(path, [...(byFile.get(path) ?? []), c]);
+  }
+  for (const [path, list] of byFile) {
+    const blocks = [...list.filter((c) => c.scope === 'file'), ...list.filter((c) => c.scope === 'line')].map((c) => {
+      if (c.scope === 'file') return `Whole file:\nComment: ${c.text}`;
+      const a = c.anchor!;
+      const range = a.startLine === a.endLine ? `Line ${a.startLine}` : `Lines ${a.startLine}-${a.endLine}`;
+      const note = c.outdated
+        ? 'Outdated: the code below may have moved or changed since this comment was written.\n'
+        : '';
+      return `${range} (${a.side}):\n${note}${fenced(a.code)}\nComment: ${c.text}`;
+    });
+    parts.push([`## ${path}`, ...blocks].join('\n\n'));
+  }
+  return parts.join('\n\n') + '\n';
+}

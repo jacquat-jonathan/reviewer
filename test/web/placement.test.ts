@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { codeFor, goneComments, lineKey, placeComments } from '../../src/web/placement';
-import type { Comment, FileDiff, Line } from '../../src/shared/types';
+import { codeFor, goneComments, lineKey, placeComments } from '../../src/application/placement';
+import type { Comment, FileDiff, Line } from '../../src/domain/types';
 
 const file = (path: string, lines: Line[]): FileDiff => ({
   path, status: 'modified', added: 0, removed: 0, collapsedByDefault: false, hash: 'h', hunks: [{ header: '@@', lines }],
@@ -40,6 +40,11 @@ describe('placeComments', () => {
 });
 
 describe('goneComments', () => {
+  it('lists a historical line comment without an anchor among unplaced comments', () => {
+    const comment = { ...lineC('legacy', 'A.kt', 'new', 1), anchor: undefined };
+    expect(goneComments([f], [comment])).toEqual([comment]);
+  });
+
   it('returns line and file comments for files no longer in the diff, never overall ones', () => {
     const overall: Comment = { ...base, id: 'o', scope: 'overall' };
     const gone = goneComments([f], [overall, lineC('1', 'Gone.kt', 'new', 1), lineC('2', 'A.kt', 'new', 1)]);

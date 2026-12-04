@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { visibleComments } from '../../src/web/comment-visibility';
-import type { Comment } from '../../src/shared/types';
+import { visibleComments } from '../../src/adapters/in/preact/comment-visibility';
+import type { Comment } from '../../src/domain/types';
 
 const c = (id: string, status: Comment['status']): Comment => ({
   id, scope: 'overall', text: id, status, outdated: false, createdAt: 'x',
