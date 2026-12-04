@@ -78,6 +78,20 @@ export function Component({ show }: { show: boolean }) {
   },
   {
     folder: 'src/domain',
+    filename: 'draft-boundary.ts',
+    diagnostic: 'eslint(no-restricted-imports)',
+    fault: "import '../../application/draft';",
+    control: "import type { AgentReview } from '../agent-review';\nexport type { AgentReview };",
+  },
+  {
+    folder: 'src/application',
+    filename: 'agent-boundary.ts',
+    diagnostic: 'eslint(no-restricted-imports)',
+    fault: "import '../../adapters/out/http/agent-client';",
+    control: "import type { AgentReview } from '../../domain/agent-review';\nexport type { AgentReview };",
+  },
+  {
+    folder: 'src/domain',
     filename: 'platform-storage.ts',
     diagnostic: 'eslint(no-restricted-imports)',
     fault: "import 'node:fs/promises';",
@@ -96,6 +110,13 @@ export function Component({ show }: { show: boolean }) {
     diagnostic: 'eslint(no-restricted-imports)',
     fault: "import { api } from '../../../../out/http/api';\nexport const load = api.repos;",
     control: "import type { RepoInfo } from '../../../../../contracts/http/review-contract';\nexport type { RepoInfo };",
+  },
+  {
+    folder: 'src/adapters/in/preact/components',
+    filename: 'agent-client-import.tsx',
+    diagnostic: 'eslint(no-restricted-imports)',
+    fault: "import { createAgentClient } from '../../../../out/http/agent-client';\nexport { createAgentClient };",
+    control: "import type { AgentReview } from '../../../../../contracts/http/agent-contract';\nexport type { AgentReview };",
   },
   {
     folder: 'src/adapters/in/preact/components',
@@ -144,3 +165,10 @@ for (const { folder, filename, diagnostic, fault, control } of fixtures) {
     if (createdParent) rmdirSync(createdParent);
   }
 }
+
+// The composition root is the one web entry point allowed to assemble both clients.
+const entry = spawnSync('oxlint', ['--type-aware', '--format', 'json', 'src/bootstrap/browser.ts'], { encoding: 'utf8' });
+if (entry.error) throw entry.error;
+const entryErrors = JSON.parse(entry.stdout).diagnostics.filter(({ severity }) => severity === 'error');
+if (entry.status !== 0 || entryErrors.length) throw new Error(`Composition root rejected: ${entry.stdout}${entry.stderr}`);
+console.log('composition root: accepted classic and agent clients');

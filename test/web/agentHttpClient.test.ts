@@ -3,7 +3,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createAgentClient } from '../../src/adapters/out/http/agent-client';
 import { api, subscribe } from '../../src/adapters/out/http/api';
 import { lineComment } from '../fixtures/review-http';
-
 const base = { ...api, subscribe };
 
 const review = randomUUID();

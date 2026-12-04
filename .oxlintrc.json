@@ -71,10 +71,10 @@
     },
     {
       "files": [
-        "src/adapters/in/preact/App.tsx",
+        "src/adapters/in/preact/**/*.tsx",
+        "src/adapters/in/preact/components/**",
         "src/adapters/in/preact/review-context.ts",
-        "src/adapters/in/preact/view-model.ts",
-        "src/adapters/in/preact/components/**"
+        "src/adapters/in/preact/view-model.ts"
       ],
       "rules": {
         "no-restricted-imports": [
@@ -86,7 +86,11 @@
                   "**/api",
                   "**/api.*",
                   "api",
-                  "api.*"
+                  "api.*",
+                  "**/agent-client",
+                  "**/agent-client.*",
+                  "agent-client",
+                  "agent-client.*"
                 ],
                 "message": "Views access review data through the session and view models."
               }

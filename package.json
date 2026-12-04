@@ -14,12 +14,15 @@
     "lint": "oxlint --type-aware --deny-warnings src test vite.config.ts vitest.config.ts e2e playwright.config.ts",
     "lint:fixtures": "node scripts/check-lint-fixtures.mjs",
     "test:coverage": "vitest run --coverage && node scripts/check-coverage.mjs",
-    "validate": "npm run typecheck && npm run lint && npm run lint:fixtures && npm run build && npm run test:coverage && npm run test:e2e",
-    "test:e2e": "playwright test"
+    "validate": "npm run typecheck && npm run lint && npm run lint:fixtures && npm run build && npm run test:coverage && npm run test:mutations && npm run test:e2e",
+    "test:e2e": "playwright test",
+    "test:mutations": "stryker run"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@preact/preset-vite": "^2.10.6",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@testing-library/preact": "^3.2.6",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "5.1.2",

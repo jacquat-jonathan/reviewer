@@ -42,6 +42,7 @@
   "session": [
     "src/adapters/in/preact/App.tsx",
     "src/adapters/out/http/api.ts",
+    "src/bootstrap/browser.ts",
     "src/bootstrap/browser-entry.tsx",
     "src/adapters/in/preact/review-context.ts",
     "src/application/session.ts",
@@ -59,8 +60,7 @@
     "src/adapters/out/filesystem/agent-store.ts",
     "src/contracts/http/agent-contract.ts",
     "src/contracts/http/agent-value.ts",
-    "src/adapters/out/http/agent-client.ts",
-    "src/bootstrap/browser.ts"
+    "src/adapters/out/http/agent-client.ts"
   ],
   "theme": ["src/adapters/in/preact/useTheme.ts"],
   "httpContract": ["src/contracts/review-value.ts", "src/contracts/http/review-response.ts"],

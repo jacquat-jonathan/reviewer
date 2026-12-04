@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSession } from '../../src/application/session';
-import type { DiffResponse } from '../../src/adapters/out/http/api';
+import type { DiffResponse } from '../../src/contracts/http/review-contract';
 
 const snapshot = (branch: string): DiffResponse => ({ branch, files: [], comments: [], viewed: {} });
 function deferred<T>() {
@@ -376,6 +376,58 @@ describe('review session', () => {
     await vi.waitFor(() => expect(client.diff).toHaveBeenCalledTimes(2));
     change(); session.dispose(); await Promise.resolve();
     expect(client.diff).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a post-send inspection error until a later inspection succeeds', async () => {
+    const { client } = setup();
+    const state = { id: 'review', repoId: 'a', closed: false, activeBatchId: null, revisions: [], replies: [] };
+    const agent = { inspect: vi.fn().mockResolvedValueOnce(state).mockRejectedValueOnce(new Error('inspection failed')).mockResolvedValue({ ...state, activeBatchId: 'batch' }), send: vi.fn().mockResolvedValue({ batchId: 'batch', revisionId: 'revision' }), close: vi.fn() };
+    const session = createSession(client, { agent, preferred: 'a' });
+    await session.initialize();
+    await vi.waitFor(() => expect(session.getState().agent).not.toBeNull());
+    await session.sendToAgent();
+    expect(session.getState().agentError).toBe('inspection failed');
+    await vi.waitFor(() => expect(session.getState().agentError).toBeNull(), { timeout: 3000 });
+    expect(session.getState().agent?.activeBatchId).toBe('batch');
+    session.dispose();
+  });
+
+  it('ignores stale agent inspections, rejects duplicate sends, and stops work on dispose', async () => {
+    const { client } = setup();
+    const stale = deferred<import('../../src/contracts/http/agent-contract').AgentReview>();
+    const sending = deferred<{ batchId: string; revisionId: string }>();
+    const before = { id: 'review', repoId: 'a', closed: false, activeBatchId: null, revisions: [], replies: [] };
+    const agent = { inspect: vi.fn().mockReturnValueOnce(stale.promise).mockResolvedValue({ ...before, activeBatchId: 'batch' }), send: vi.fn().mockReturnValue(sending.promise), close: vi.fn() };
+    const session = createSession(client, { agent, preferred: 'a' });
+    await session.initialize();
+    const first = session.sendToAgent();
+    await session.sendToAgent();
+    expect(agent.send).toHaveBeenCalledTimes(1);
+    sending.resolve({ batchId: 'batch', revisionId: 'revision' });
+    await first;
+    stale.resolve(before);
+    await Promise.resolve();
+    expect(session.getState().agent?.activeBatchId).toBe('batch');
+    session.dispose();
+    await session.closeAgentReview();
+    expect(agent.close).not.toHaveBeenCalled();
+  });
+
+  it('does not inspect or reload after a send finishes following disposal', async () => {
+    const { client } = setup();
+    const sending = deferred<{ batchId: string; revisionId: string }>();
+    const review = { id: 'review', repoId: 'a', closed: false, activeBatchId: null, revisions: [], replies: [] };
+    const agent = { inspect: vi.fn().mockResolvedValue(review), send: vi.fn().mockReturnValue(sending.promise), close: vi.fn() };
+    const session = createSession(client, { agent, preferred: 'a' });
+    await session.initialize();
+    session.activate('a', { mode: 'uncommitted' });
+    await vi.waitFor(() => expect(session.getState().data).not.toBeNull());
+    const task = session.sendToAgent();
+    session.dispose();
+    sending.resolve({ batchId: 'batch', revisionId: 'revision' });
+    await task;
+    expect(agent.inspect).toHaveBeenCalledTimes(1);
+    expect(client.diff).toHaveBeenCalledTimes(1);
   });
 
 });

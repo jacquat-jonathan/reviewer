@@ -1,8 +1,9 @@
-import { randomUUID, createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { getEventListeners } from 'node:events';
 import { expect, it, vi } from 'vitest';
 import { createAgentReviews } from '../src/application/agent-review';
 import type { ReviewSession } from '../src/domain/agent-review';
+import type { Comment, FileDiff } from '../src/domain/types';
 
 function deferred() {
   let resolve!: () => void;
@@ -14,40 +15,46 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function harness() {
+function harness({ waitMs = 1_000 }: { waitMs?: number | null } = {}) {
   const data = new Map<string, ReviewSession>();
   let token = 0;
+  let identity = 999;
   let patch = 'initial patch';
-  const capture = vi.fn(async () => ({ patch, branch: 'main', files: [] }));
+  const capture = vi.fn(async (_path: string): Promise<{ patch: string; branch: string; files: FileDiff[] }> => ({
+    patch, branch: 'main', files: [],
+  }));
+  const reanchor = vi.fn((comment: Comment, _files: FileDiff[]) => comment);
   const load = vi.fn(async (id: string) => structuredClone(data.get(id)));
   const save = vi.fn(async (review: ReviewSession) => { data.set(review.id, structuredClone(review)); });
   const create = (pendingTransactions = new Map<string, Promise<unknown>>()) => createAgentReviews({
     pendingTransactions,
     storage: { load, save },
     capture,
-    reanchor: comment => comment,
-    newId: randomUUID,
+    reanchor,
+    newId: () => `00000000-0000-4000-8000-${String(identity--).padStart(12, '0')}`,
     issueToken: () => `token-${++token}`,
     digest: value => createHash('sha256').update(value).digest('hex'),
     now: () => '2026-01-01T00:00:00.000Z',
-    waitMs: 1_000,
+    waitMs: waitMs ?? undefined,
   });
-  return { create, capture, load, save, data, setPatch(next: string) { patch = next; } };
+  return { create, capture, reanchor, load, save, data, setPatch(next: string) { patch = next; } };
 }
 
 it('replays one immutable batch across restart and an identical submission without recapturing Git', async () => {
   const setup = harness();
   const first = setup.create();
   const { reviewId, reviewerToken, agentToken } = await first.join('repo', '/repo');
-  expect(setup.capture).toHaveBeenCalledTimes(1);
-  expect(await first.inspect(reviewId, reviewerToken)).toMatchObject({
-    id: reviewId, repoId: 'repo', closed: false, activeBatchId: null, revisions: [{ branch: 'main' }], replies: [],
+  expect(setup.capture).toHaveBeenCalledExactlyOnceWith('/repo');
+  expect(await first.inspect(reviewId, reviewerToken)).toEqual({
+    id: reviewId, repoId: 'repo', closed: false, activeBatchId: null,
+    revisions: [{ id: expect.any(String), branch: 'main', capturedAt: '2026-01-01T00:00:00.000Z' }], replies: [],
   });
   const a = await first.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Improve the copy' });
   const b = await first.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Clarify the name' });
   setup.setPatch('reviewed patch');
   const publication = await first.send(reviewId, reviewerToken, [a.id, b.id]);
-  expect(await first.send(reviewId, reviewerToken, [b.id, a.id])).toEqual(publication);
+  expect(await first.send(reviewId, reviewerToken, [b.id, a.id, b.id])).toEqual(publication);
+  expect(await first.send(reviewId, reviewerToken, [a.id, b.id])).toEqual(publication);
   await expect(first.send(reviewId, reviewerToken, [a.id])).rejects.toMatchObject({
     kind: 'conflict', message: 'The agent must submit the current batch before another can be sent',
   });
@@ -57,12 +64,17 @@ it('replays one immutable batch across restart and an identical submission witho
   const lifetime = new AbortController();
   const expected = { kind: 'batch', reviewId, batch: { id: publication.batchId, revisionId: publication.revisionId, comments: [a, b] } };
   expect(await restarted.wait(reviewId, agentToken, lifetime.signal)).toEqual(expected);
+  setup.save.mockClear();
   expect(await restarted.wait(reviewId, agentToken, lifetime.signal)).toEqual(expected);
+  expect(setup.save).not.toHaveBeenCalled();
   expect(setup.data.get(reviewId)?.batches[0].delivered).toBe(true);
   await restarted.changeComments(reviewId, reviewerToken, [b.id], { type: 'reopen' });
   await restarted.changeComments(reviewId, reviewerToken, [b.id], { type: 'edit', text: 'New draft' });
   const replies = [{ commentId: a.id, text: 'Updated' }, { commentId: b.id, text: 'Renamed' }];
   const submitted = await restarted.submit(reviewId, agentToken, publication.batchId, replies);
+  expect(submitted).toEqual({
+    kind: 'submitted', reviewId, batchId: publication.batchId, revisionId: expect.any(String),
+  });
   const replay = await setup.create().submit(reviewId, agentToken, publication.batchId, [...replies].reverse());
   expect(replay).toEqual(submitted);
   expect(setup.capture).toHaveBeenCalledTimes(3);
@@ -76,21 +88,11 @@ it('replays one immutable batch across restart and an identical submission witho
   }))));
 });
 
-it('guards concurrent waits, aborts only the waiting client, and publishes after a durable transaction', async () => {
+it('publishes feedback only after a durable transaction', async () => {
   const setup = harness();
   const service = setup.create();
   const { reviewId, reviewerToken, agentToken } = await service.join('repo', '/repo');
   await expect(service.wait(reviewId, reviewerToken, new AbortController().signal)).rejects.toMatchObject({ kind: 'forbidden' });
-  const lifetime = new AbortController();
-  const starting = setup.load.mock.calls.length;
-  const waiting = service.wait(reviewId, agentToken, lifetime.signal);
-  await vi.waitFor(() => expect(setup.load.mock.calls.length).toBeGreaterThan(starting + 1));
-  await expect(service.wait(reviewId, agentToken, new AbortController().signal)).rejects.toMatchObject({
-    kind: 'conflict', message: 'Another agent is already waiting for this review',
-  });
-  lifetime.abort();
-  await expect(waiting).resolves.toEqual({ kind: 'pending' });
-
   const comment = await service.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Keep this' });
   const baseline = setup.load.mock.calls.length;
   const resumed = service.wait(reviewId, agentToken, new AbortController().signal);
@@ -131,7 +133,9 @@ it('rejects cross-review credentials and replies, then closes a resumed wait', a
   await vi.waitFor(() => expect(setup.load.mock.calls.length).toBeGreaterThan(baseline + 1));
   expect(await service.close(a.reviewId, a.reviewerToken)).toEqual({ closed: true });
   await expect(waiting).resolves.toEqual({ kind: 'closed', reviewId: a.reviewId });
+  setup.save.mockClear();
   expect(await service.close(a.reviewId, a.reviewerToken)).toEqual({ closed: true });
+  expect(setup.save).not.toHaveBeenCalled();
   await expect(service.addComment(a.reviewId, a.reviewerToken, { scope: 'overall', text: 'late' }))
     .rejects.toMatchObject({ kind: 'conflict' });
 });
@@ -152,10 +156,279 @@ it('records a late reply without marking an edited sent thread answered', async 
   const reply = { commentId: thread.id, text: 'Answer to the original question' };
   const submitted = await service.submit(reviewId, agentToken, sent.batchId, [reply]);
 
-  expect((await service.snapshot(reviewId, reviewerToken)).comments).toEqual([edited]);
   expect((await service.inspect(reviewId, reviewerToken)).replies).toEqual([
     { ...reply, id: expect.any(String), author: 'agent', batchId: sent.batchId, revisionId: submitted.revisionId },
   ]);
+  expect(
+    (await service.snapshot(reviewId, reviewerToken)).comments,
+    'A logged reply to an older version leaves the edited thread sent',
+  ).toEqual([edited]);
+});
+
+it('reuses the published revision when retrying an identical submission', async () => {
+  const setup = harness();
+  const service = setup.create();
+  const { reviewId, reviewerToken, agentToken } = await service.join('repo', '/repo');
+  const thread = await service.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Clarify the intent' });
+  const { batchId } = await service.send(reviewId, reviewerToken, [thread.id]);
+  const replies = [{ commentId: thread.id, text: 'Clarified' }];
+  const published = await service.submit(reviewId, agentToken, batchId, replies);
+  const beforeRetry = await service.inspect(reviewId, reviewerToken);
+  expect(beforeRetry.revisions).toHaveLength(3);
+  expect(beforeRetry.revisions.at(-1)?.id).toBe(published.revisionId);
+
+  const restarted = setup.create();
+  const retried = await restarted.submit(reviewId, agentToken, batchId, replies);
+  const afterRetry = await restarted.inspect(reviewId, reviewerToken);
+  expect(
+    { submission: retried, revisions: afterRetry.revisions, replies: afterRetry.replies },
+    'An identical submission returns the published revision without appending history',
+  ).toEqual({ submission: published, revisions: beforeRetry.revisions, replies: beforeRetry.replies });
+});
+
+it('rejects absent credentials and access through another repository', async () => {
+  const service = harness().create();
+  const { reviewId, reviewerToken, agentToken } = await service.join('repo', '/repo');
+  await expect(service.inspect('missing', reviewerToken)).rejects.toMatchObject({
+    kind: 'missing', message: 'Unknown review',
+  });
+  await expect(service.inspect(reviewId, '')).rejects.toMatchObject({
+    kind: 'forbidden', message: 'Invalid review credentials',
+  });
+  await expect(service.inspect(reviewId, agentToken)).rejects.toMatchObject({ kind: 'forbidden' });
+  await expect(service.checkRepo(reviewId, reviewerToken, 'other')).rejects.toMatchObject({
+    kind: 'missing', message: 'Review does not belong to this repository',
+  });
+  await expect(service.checkRepo(reviewId, reviewerToken, 'repo')).resolves.toBeUndefined();
+});
+
+it('keeps matching viewed hashes and persists the removal of stale markers', async () => {
+  const setup = harness();
+  const service = setup.create();
+  const { reviewId, reviewerToken } = await service.join('repo', '/repo');
+  const file: FileDiff = {
+    path: 'kept.ts', hash: 'stable', status: 'modified', added: 1, removed: 1, hunks: [], collapsedByDefault: false,
+  };
+  await service.setViewed(reviewId, reviewerToken, file.path, file.hash);
+  await service.setViewed(reviewId, reviewerToken, 'cleared.ts', 'prior');
+  await service.setViewed(reviewId, reviewerToken, 'cleared.ts', null);
+  await service.setViewed(reviewId, reviewerToken, 'stale.ts', 'prior');
+  expect(setup.data.get(reviewId)?.viewed).toEqual({ 'kept.ts': 'stable', 'stale.ts': 'prior' });
+  const files = [file, { ...file, path: 'stale.ts', hash: 'changed' }];
+  setup.capture.mockResolvedValue({ files, branch: 'topic', patch: 'working patch' });
+  expect(await service.snapshot(reviewId, reviewerToken)).toEqual({
+    files, branch: 'topic', viewed: { 'kept.ts': 'stable' }, comments: [],
+  });
+  expect(setup.data.get(reviewId)?.viewed).toEqual({ 'kept.ts': 'stable' });
+  setup.save.mockClear();
+  expect((await service.snapshot(reviewId, reviewerToken)).viewed).toEqual({ 'kept.ts': 'stable' });
+  expect(setup.save).not.toHaveBeenCalled();
+});
+
+it('leaves the batch unpublished when any selection is invalid', async () => {
+  const setup = harness();
+  const service = setup.create();
+  const { reviewId, reviewerToken, agentToken } = await service.join('repo', '/repo');
+  const open = await service.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Open' });
+  const resolved = await service.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Resolved' });
+  await service.changeComments(reviewId, reviewerToken, [resolved.id], { type: 'resolve' });
+  for (const ids of [[], [open.id, resolved.id], [open.id, 'missing']]) {
+    await expect(service.send(reviewId, reviewerToken, ids)).rejects.toMatchObject({
+      kind: 'invalid', message: 'A batch must contain open comments from this review',
+    });
+  }
+  expect(setup.capture).toHaveBeenCalledTimes(1);
+  expect((await service.inspect(reviewId, reviewerToken)).activeBatchId).toBeNull();
+  const batch = await service.send(reviewId, reviewerToken, [open.id]);
+  await expect(service.submit(reviewId, agentToken, batch.batchId, [{ commentId: open.id, text: '  ' }]))
+    .rejects.toMatchObject({ kind: 'invalid', message: 'Replies must be nonempty and refer to distinct threads in the batch' });
+  await service.close(reviewId, reviewerToken);
+  await expect(service.send(reviewId, reviewerToken, [open.id])).rejects.toMatchObject({
+    kind: 'conflict', message: 'Review is closed',
+  });
+  await expect(service.submit(reviewId, agentToken, batch.batchId, [])).rejects.toMatchObject({
+    kind: 'conflict', message: 'Review is closed',
+  });
+});
+
+it('does not change versions for no-op commands and deletes only the requested thread', async () => {
+  const setup = harness();
+  const service = setup.create();
+  const { reviewId, reviewerToken, agentToken } = await service.join('repo', '/repo');
+  const deleted = await service.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Delete' });
+  const kept = await service.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Keep' });
+  expect(await service.changeComments(reviewId, reviewerToken, ['missing', deleted.id], { type: 'delete' }))
+    .toEqual([null, null]);
+  expect(setup.data.get(reviewId)?.versions).toEqual({ [kept.id]: 1 });
+  const { batchId } = await service.send(reviewId, reviewerToken, [kept.id]);
+  expect(await service.changeComments(reviewId, reviewerToken, [kept.id], { type: 'edit', text: kept.text }))
+    .toEqual([{ ...kept, status: 'sent' }]);
+  await service.submit(reviewId, agentToken, batchId, [{ commentId: kept.id, text: 'Reply' }]);
+  expect((await service.snapshot(reviewId, reviewerToken)).comments).toEqual([{ ...kept, status: 'answered' }]);
+});
+
+it('does not deliver a waiting batch to a client with an already aborted signal', async () => {
+  const setup = harness();
+  const service = setup.create();
+  const { reviewId, reviewerToken, agentToken } = await service.join('repo', '/repo');
+  const thread = await service.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Awaiting delivery' });
+  await service.send(reviewId, reviewerToken, [thread.id]);
+  expect(await service.wait(reviewId, agentToken, AbortSignal.abort())).toEqual({ kind: 'pending' });
+  expect(setup.data.get(reviewId)?.batches[0].delivered).toBe(false);
+});
+
+it('rejects concurrent waits and releases an aborted wait before its deadline', async () => {
+  vi.useFakeTimers();
+  try {
+    const setup = harness();
+    const service = setup.create();
+    const { reviewId, agentToken } = await service.join('repo', '/repo');
+    const lifetime = new AbortController();
+    const settled = vi.fn();
+    void service.wait(reviewId, agentToken, lifetime.signal).then(settled, settled);
+    await vi.advanceTimersByTimeAsync(0);
+    const concurrent = vi.fn();
+    void service.wait(reviewId, agentToken, new AbortController().signal).then(concurrent, concurrent);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(concurrent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: 'conflict', message: 'Another agent is already waiting for this review',
+    }));
+    expect(settled).not.toHaveBeenCalled();
+    lifetime.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toHaveBeenCalledExactlyOnceWith({ kind: 'pending' });
+    expect(vi.getTimerCount()).toBe(0);
+    expect(setup.load).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+
+it('uses the live checkout for snapshots and freezes the anchored comment in the published batch', async () => {
+  const setup = harness();
+  const service = setup.create();
+  const { reviewId, reviewerToken, agentToken } = await service.join('repo', '/repo');
+  const anchor = { path: 'src.ts', side: 'new' as const, startLine: 1, endLine: 1, code: ['work()'] };
+  const thread = await service.addComment(reviewId, reviewerToken, { scope: 'line', text: 'Review this', anchor });
+  const relocated = { ...thread, anchor: { ...anchor, startLine: 3, endLine: 3 } };
+  const files: FileDiff[] = [{
+    path: anchor.path, status: 'modified', added: 2, removed: 0, hunks: [], collapsedByDefault: false, hash: 'moved',
+  }];
+  setup.capture.mockResolvedValue({ files, branch: 'feature', patch: 'relocated patch' });
+  setup.reanchor.mockReturnValue(relocated);
+  expect(await service.snapshot(reviewId, reviewerToken)).toEqual({
+    files, viewed: {}, branch: 'feature', comments: [relocated],
+  });
+  expect(setup.reanchor).toHaveBeenLastCalledWith(thread, files);
+  const { batchId, revisionId } = await service.send(reviewId, reviewerToken, [thread.id]);
+  setup.reanchor.mockReturnValue({ ...thread, outdated: true });
+  vi.useFakeTimers();
+  try {
+    const settled = vi.fn();
+    void service.wait(reviewId, agentToken, new AbortController().signal).then(settled, settled);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toHaveBeenCalledExactlyOnceWith({
+      kind: 'batch', reviewId, batch: { id: batchId, revisionId, comments: [relocated] },
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([
+  { waitMs: 135, deadline: 135 },
+  { waitMs: null, deadline: 20_000 },
+])('ends a pending wait at $deadline ms and removes the abort listener', async ({ waitMs, deadline }) => {
+  vi.useFakeTimers();
+  try {
+    const { create, load } = harness({ waitMs });
+    const service = create();
+    const { reviewId, agentToken } = await service.join('repo', '/repo');
+    const { signal } = new AbortController();
+    const remove = vi.spyOn(signal, 'removeEventListener');
+    const settled = vi.fn();
+    const wait = service.wait(reviewId, agentToken, signal);
+    void wait.then(settled, settled);
+    await vi.advanceTimersByTimeAsync(deadline - 1);
+    expect(settled).not.toHaveBeenCalled();
+    expect(load).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toHaveBeenCalledExactlyOnceWith({ kind: 'pending' });
+    await expect(wait).resolves.toEqual({ kind: 'pending' });
+    expect(remove).toHaveBeenCalledExactlyOnceWith('abort', expect.any(Function));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('queues concurrent changes to one review while permitting changes to a different review', async () => {
+  const setup = harness();
+  const service = setup.create();
+  const first = await service.join('first', '/first');
+  const second = await service.join('second', '/second');
+  const save = setup.save.getMockImplementation()!;
+  let releaseFirstSave!: () => void;
+  let releaseSecondSave!: () => void;
+  const firstSave = new Promise<void>(resolve => { releaseFirstSave = resolve; });
+  const secondSave = new Promise<void>(resolve => { releaseSecondSave = resolve; });
+  const saving = vi.fn();
+  setup.save.mockImplementation(async review => {
+    if (review.id === first.reviewId) {
+      const latest = review.comments.at(-1)?.text;
+      saving(latest);
+      if (latest === 'First update') await firstSave;
+      if (latest === 'Second update') await secondSave;
+    }
+    await save(review);
+  });
+  const add = (review: typeof first, text: string) =>
+    service.addComment(review.reviewId, review.reviewerToken, { scope: 'overall', text });
+  const firstSettled = vi.fn();
+  const a = add(first, 'First update');
+  void a.then(firstSettled, firstSettled);
+  try {
+    await vi.waitFor(() => {
+      expect(firstSettled).not.toHaveBeenCalled();
+      expect(saving).toHaveBeenCalledExactlyOnceWith('First update');
+    });
+    const b = add(first, 'Second update');
+    const secondSettled = vi.fn();
+    void b.then(secondSettled, secondSettled);
+    const independent = vi.fn();
+    void add(second, 'Independent').then(independent, independent);
+    await vi.waitFor(() => expect(independent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ text: 'Independent', status: 'open' }),
+    ));
+    expect(setup.data.get(first.reviewId)?.comments).toEqual([]);
+    releaseFirstSave();
+    await vi.waitFor(() => {
+      expect(firstSettled).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: 'First update' }));
+      expect(saving).toHaveBeenLastCalledWith('Second update');
+      expect(secondSettled).not.toHaveBeenCalled();
+    });
+
+    const c = add(first, 'Third update');
+    const settled = vi.fn();
+    const updates = Promise.all([a, b, c]);
+    void updates.then(settled, settled);
+    const laterIndependent = vi.fn();
+    void add(second, 'Later independent').then(laterIndependent, laterIndependent);
+    await vi.waitFor(() => expect(laterIndependent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ text: 'Later independent' }),
+    ));
+    expect(saving.mock.calls).toEqual([['First update'], ['Second update']]);
+    releaseSecondSave();
+    await vi.waitFor(() => expect(settled).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ text: 'First update', status: 'open' }),
+      expect.objectContaining({ text: 'Second update', status: 'open' }),
+      expect.objectContaining({ text: 'Third update', status: 'open' }),
+    ]));
+    expect((await service.snapshot(first.reviewId, first.reviewerToken)).comments).toEqual(await updates);
+  } finally {
+    releaseFirstSave();
+    releaseSecondSave();
+  }
 });
 
 it('releases each review transaction queue when its last write settles', async () => {

@@ -41,6 +41,7 @@ jobs:
           name: reviewer-validation
           path: |
             coverage/
+            reports/
             vitest-report/
             playwright-report/
             test-results/
