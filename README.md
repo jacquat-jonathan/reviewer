@@ -43,3 +43,5 @@ npm run build     # builds the web page into dist/web
 ```
 
 There is no separate dev server for the page: after changing `src/adapters/in/preact`, run `npm run build` and reload. The local API only accepts requests from its own address (`127.0.0.1` or `localhost` on its port), which keeps other web pages from reading your code through the browser.
+
+Drafts are kept in the current browser tab while it remains open. Switching repositories or comparisons preserves each review's drafts for the rest of that session; reloading or closing the tab discards unsaved drafts. Saved comments remain on the server.

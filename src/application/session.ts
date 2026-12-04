@@ -1,0 +1,345 @@
+import type { CommentStatusAction } from '../domain/comment';
+import type { FileDiff } from '../domain/types';
+import { buildPrompt, commentsForPrompt } from '../domain/prompt';
+import type { Branches, DiffResponse, NewComment, Query, RepoInfo } from './review-model';
+import { startDraft, type Draft } from './draft';
+import type { Side } from './placement';
+
+import type { SessionClient } from './review-client';
+export type { SessionClient } from './review-client';
+type TextDraft = { text: string };
+type Drafts = { line: Draft | null; lines: Record<string, Draft>; text: Record<string, TextDraft> };
+export type SessionState = {
+  repos: RepoInfo[];
+  repoId: string | null;
+  query: Query;
+  branches: Branches | null;
+  data: DiffResponse | null;
+  error: string | null;
+  loading: boolean;
+  draft: Draft | null;
+  textDrafts: Record<string, TextDraft>;
+  copyPending: string[] | null;
+};
+const keyFor = (id: string, q: Query, branch = '') =>
+  JSON.stringify([id, q.mode, q.base ?? '', q.mode === 'branch' ? branch : '']);
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function createSession(client: SessionClient) {
+  let state: SessionState = {
+    repos: [],
+    repoId: null,
+    query: { mode: 'uncommitted' },
+    branches: null,
+    data: null,
+    error: null,
+    loading: false,
+    draft: null,
+    textDrafts: {},
+    copyPending: null,
+  };
+  const listeners = new Set<() => void>();
+  const drafts = new Map<string, Drafts>();
+  let currentKey = '';
+  let activeContext = '';
+  let generation = 0;
+  let revision = 0;
+  let request = 0;
+  let branchRequest = 0;
+  let inFlight = 0;
+  let eventPending = false;
+  let eventScheduled = false;
+  let stop = () => {};
+  let disposed = false;
+  const publish = (patch: Partial<SessionState>) => {
+    if (disposed) return;
+    state = { ...state, ...patch };
+    listeners.forEach((fn) => fn());
+  };
+  const saveDrafts = (line = state.draft, text = state.textDrafts) => {
+    const previous = drafts.get(currentKey);
+    const lines = { ...previous?.lines };
+    if (line) lines[line.path] = line;
+    else if (state.draft) delete lines[state.draft.path];
+    if (currentKey) drafts.set(currentKey, { line, lines, text });
+    publish({ draft: line, textDrafts: text });
+  };
+  const clearSavedText = (context: string, key: string, expected: TextDraft | undefined) => {
+    const saved = drafts.get(context);
+    if (!saved || saved.text[key] !== expected) return;
+    const text = { ...saved.text };
+    delete text[key];
+    drafts.set(context, { ...saved, text });
+    if (context === currentKey) publish({ textDrafts: text });
+  };
+  const scheduleEventRefresh = () => {
+    if (!eventPending || eventScheduled || inFlight || disposed) return;
+    eventScheduled = true;
+    const gen = generation;
+    queueMicrotask(() => {
+      if (gen !== generation || disposed) return;
+      eventScheduled = false;
+      if (!eventPending || inFlight) return;
+      eventPending = false;
+      void load();
+    });
+  };
+  const load = async (): Promise<boolean> => {
+    const { repoId, query } = state;
+    const gen = generation;
+    const seq = ++request;
+    if (!repoId || (query.mode === 'branch' && !query.base)) return false;
+    publish({ loading: true });
+    inFlight++;
+    try {
+      const data = await client.diff(repoId, query);
+      if (gen !== generation || seq !== request) return true;
+      const key = keyFor(repoId, query, data.branch);
+      if (key !== currentKey) {
+        currentKey = key;
+        revision++;
+        const saved = drafts.get(key) ?? { line: null, lines: {}, text: {} };
+        publish({ draft: saved.line, textDrafts: saved.text, copyPending: null });
+      }
+      publish({ data, error: null, loading: false });
+      return true;
+    } catch (e) {
+      if (gen !== generation || seq !== request) return true;
+      publish({ error: message(e), loading: false });
+      return false;
+    } finally {
+      if (gen === generation) {
+        inFlight--;
+        scheduleEventRefresh();
+      }
+    }
+  };
+  const activate = (id: string, query: Query) => {
+    if (disposed) return;
+    const key = keyFor(id, query);
+    if (key === activeContext) return;
+    stop();
+    activeContext = key;
+    currentKey = key;
+    generation++;
+    inFlight = 0;
+    eventPending = false;
+    eventScheduled = false;
+    revision++;
+    request++;
+    const saved = drafts.get(key) ?? { line: null, lines: {}, text: {} };
+    publish({
+      repoId: id,
+      query,
+      data: null,
+      error: null,
+      loading: false,
+      draft: saved.line,
+      textDrafts: saved.text,
+      branches: null,
+      copyPending: null,
+    });
+    const gen = generation;
+    stop = client.subscribe(id, () => {
+      if (gen === generation) {
+        eventPending = true;
+        scheduleEventRefresh();
+      }
+    });
+    const branchSeq = ++branchRequest;
+    void client
+      .branches(id)
+      .then((branches) => {
+        if (gen !== generation || branchSeq !== branchRequest) return;
+        publish({ branches });
+        if (state.query.mode === 'branch' && !state.query.base && branches.defaultBase)
+          activate(id, { mode: 'branch', base: branches.defaultBase });
+      })
+      .catch((e: unknown) => {
+        if (gen === generation) publish({ error: message(e) });
+      });
+    void load();
+  };
+  const mutate = async (fn: (id: string, query: Query) => Promise<unknown>): Promise<boolean> => {
+    const { repoId, query } = state;
+    const gen = generation;
+    const rev = revision;
+    if (!repoId || disposed) return false;
+    try {
+      await fn(repoId, query);
+    } catch (e) {
+      if (gen === generation) publish({ error: message(e) });
+      return false;
+    }
+    if (gen !== generation || rev !== revision) return true;
+    const refreshed = await load();
+    if (!refreshed && gen === generation && rev === revision)
+      publish({ error: `Change saved, but refresh failed: ${state.error ?? 'Please refresh.'}` });
+    return true;
+  };
+  const addComment = (comment: NewComment) => mutate((id, q) => client.addComment(id, q, comment));
+  return {
+    getState: () => state,
+    subscribe: (fn: () => void) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    subscribeSelector: <T>(
+      select: (state: SessionState) => T,
+      fn: () => void,
+      equal: (a: T, b: T) => boolean = Object.is,
+    ) => {
+      let selected = select(state);
+      const listener = () => {
+        const next = select(state);
+        if (!equal(selected, next)) {
+          selected = next;
+          fn();
+        }
+      };
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    dispose: () => {
+      stop();
+      disposed = true;
+      generation++;
+      listeners.clear();
+    },
+    initialize: async (preferred?: string | null, query: Query = { mode: 'uncommitted' }) => {
+      try {
+        const repos = await client.repos();
+        if (disposed) return;
+        publish({ repos });
+        const id = repos.some((r) => r.id === preferred) ? preferred : repos[0]?.id;
+        if (id && !currentKey) activate(id, query);
+      } catch (e) {
+        publish({ error: message(e) });
+      }
+    },
+    activate,
+    refresh: load,
+    addRepo: async (path: string) => {
+      if (disposed) return;
+      try {
+        const { id } = await client.addRepo(path);
+        if (disposed) return;
+        const repos = await client.repos();
+        if (disposed) return;
+        publish({ repos });
+        activate(id, state.query);
+      } catch (e) {
+        publish({ error: message(e) });
+      }
+    },
+    beginDraft: (file: FileDiff, side: Side, line: number, extend: boolean) => {
+      const existing =
+        state.draft?.path === file.path ? state.draft : (drafts.get(currentKey)?.lines[file.path] ?? null);
+      if (extend && state.draft && state.draft.path !== file.path) {
+        const next = startDraft(state.draft, file, side, line, true);
+        next.text = existing?.text ?? '';
+        saveDrafts(next);
+      } else {
+        saveDrafts(startDraft(existing, file, side, line, extend));
+      }
+    },
+    setDraftText: (text: string) => {
+      if (state.draft) saveDrafts({ ...state.draft, text });
+    },
+    cancelDraft: () => saveDrafts(null),
+    submitDraft: async (text: string) => {
+      const draft = state.draft;
+      const key = currentKey;
+      if (!draft) return false;
+      const ok = await addComment({
+        scope: 'line',
+        text,
+        anchor: { path: draft.path, side: draft.side, startLine: draft.start, endLine: draft.end, code: draft.code },
+      });
+      if (ok) {
+        const saved = drafts.get(key);
+        if (saved?.lines[draft.path] === draft) {
+          const lines = { ...saved.lines };
+          delete lines[draft.path];
+          const line = saved.line === draft ? null : saved.line;
+          drafts.set(key, { ...saved, line, lines });
+          if (key === currentKey) publish({ draft: line });
+        }
+      }
+      return ok;
+    },
+    openTextDraft: (key: string) =>
+      saveDrafts(state.draft, { ...state.textDrafts, [key]: state.textDrafts[key] ?? { text: '' } }),
+    setTextDraft: (key: string, text: string) => saveDrafts(state.draft, { ...state.textDrafts, [key]: { text } }),
+    cancelTextDraft: (key: string) => {
+      const next = { ...state.textDrafts };
+      delete next[key];
+      saveDrafts(state.draft, next);
+    },
+    submitTextDraft: async (key: string, comment: NewComment) => {
+      const textDraft = state.textDrafts[key];
+      const context = currentKey;
+      const ok = await addComment(comment);
+      if (ok) clearSavedText(context, key, textDraft);
+      return ok;
+    },
+    addComment,
+    editComment: async (id: string, text: string) => {
+      const key = `edit:${id}`;
+      const editing = state.textDrafts[key];
+      const context = currentKey;
+      const ok = await mutate((repo, q) => client.editComment(repo, q, id, text));
+      if (ok) clearSavedText(context, key, editing);
+      return ok;
+    },
+    deleteComment: (id: string) => mutate((repo, q) => client.deleteComment(repo, q, id)),
+    changeStatus: (ids: string[], action: CommentStatusAction) =>
+      mutate((repo, q) => client.changeCommentStatus(repo, q, ids, action)),
+    copyPrompt: async (write: (text: string) => Promise<void>) => {
+      const { data, repos, repoId, query } = state;
+      const gen = generation;
+      const rev = revision;
+      if (!repoId || !data) return;
+      const ids = commentsForPrompt(data.comments).map((c) => c.id);
+      const repo = repos.find((r) => r.id === repoId);
+      const text = buildPrompt(
+        { repoName: repo?.name ?? 'the repository', mode: query.mode, base: query.base, branch: data.branch },
+        data.comments,
+      );
+      try {
+        await write(text);
+      } catch {
+        if (gen === generation) publish({ error: 'Could not copy to the clipboard. Nothing was marked as sent.' });
+        return;
+      }
+      if (gen !== generation || rev !== revision) return;
+      const ok = await mutate((id, q) => client.changeCommentStatus(id, q, ids, 'confirmCopy'));
+      if (gen === generation && rev === revision)
+        publish(
+          ok
+            ? { copyPending: null }
+            : { copyPending: ids, error: `Copied, but confirmation failed: ${state.error ?? 'Please retry.'}` },
+        );
+    },
+    confirmCopy: async (ids: string[]) => {
+      const gen = generation;
+      const rev = revision;
+      const ok = await mutate((repo, q) => client.changeCommentStatus(repo, q, ids, 'confirmCopy'));
+      if (gen === generation && rev === revision)
+        publish(
+          ok
+            ? { copyPending: null }
+            : { copyPending: ids, error: `Copied, but confirmation failed: ${state.error ?? 'Please retry.'}` },
+        );
+      return ok;
+    },
+    setViewed: (file: FileDiff, viewed: boolean) =>
+      mutate((repo, q) => client.setViewed(repo, q, file.path, viewed ? file.hash : null)),
+    reportError: (error: string) => publish({ error }),
+  };
+}
+export type Session = ReturnType<typeof createSession>;

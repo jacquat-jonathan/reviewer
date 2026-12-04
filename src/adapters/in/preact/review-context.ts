@@ -15,6 +15,10 @@ export type ReviewCtx = {
   cancelDraft: () => void;
   // Every server change resolves true when it worked, false when it failed (the error is shown in the banner).
   submitDraft(text: string): Promise<boolean>;
+  textDrafts: Record<string, { text: string }>;
+  openTextDraft(key: string): void;
+  setTextDraft(key: string, text: string): void;
+  cancelTextDraft(key: string): void;
   addFileComment(path: string, text: string): Promise<boolean>;
   editComment(id: string, text: string): Promise<boolean>;
   deleteComment(id: string): Promise<boolean>;

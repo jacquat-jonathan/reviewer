@@ -43,5 +43,8 @@ export const api = {
 export function subscribe(repoId: string, onChange: () => void): () => void {
   const es = new EventSource(`${r(repoId)}/events`);
   es.addEventListener('changed', () => onChange());
+  // The initial open closes the race between the first read and establishing the stream;
+  // subsequent opens reconcile changes missed while disconnected.
+  es.addEventListener('open', () => onChange());
   return () => es.close();
 }

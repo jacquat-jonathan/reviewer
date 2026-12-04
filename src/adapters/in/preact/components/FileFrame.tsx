@@ -19,7 +19,8 @@ export function FileFrame(props: { file: FileDiff; index: number; placement: Pla
   const { file, index, placement } = props;
   const ctx = useReview();
   const [open, setOpen] = useState(() => startsOpen(file, placement));
-  const [composing, setComposing] = useState(false);
+  const draftKey = `file:${file.path}`;
+  const composing = ctx.textDrafts[draftKey];
   const label = fileLabel(file);
   return (
     <section class="file" id={`file-${index}`}>
@@ -29,15 +30,17 @@ export function FileFrame(props: { file: FileDiff; index: number; placement: Pla
         <span class="spacer" />
         <span class="plus">+{file.added}</span>
         <span class="minus">−{file.removed}</span>
-        <button class="quiet" onClick={() => setComposing(true)}>Comment on whole file</button>
+        <button class="quiet" onClick={() => ctx.openTextDraft(draftKey)}>Comment on whole file</button>
         {file.hunks.length > 0 && <button onClick={() => setOpen(!open)}>{open ? 'Hide diff' : 'Show diff'}</button>}
       </header>
       {composing && (
         <div class="row-extra pad">
           <CommentBox
-            onCancel={() => setComposing(false)}
+            initial={composing.text}
+            onTextChange={(text) => ctx.setTextDraft(draftKey, text)}
+            onCancel={() => ctx.cancelTextDraft(draftKey)}
             onSubmit={async (t) => {
-              if (await ctx.addFileComment(file.path, t)) setComposing(false); // stay open, with the text, if saving failed
+              await ctx.addFileComment(file.path, t);
             }}
           />
         </div>

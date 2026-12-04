@@ -1,21 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { FileDiff } from '../../../domain/types';
-import { buildPrompt, commentsForPrompt } from '../../../domain/prompt';
-import type { Branches, DiffResponse, Query, RepoInfo } from '../../../application/review-model';
-import type { SessionClient } from '../../../application/review-client';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import type { Query } from '../../../application/review-model';
 import { CommentBox } from './components/CommentBox';
 import { Toolbar } from './components/Toolbar';
 import { CommentThread } from './components/CommentThread';
 import { DiffView, type Layout } from './components/DiffView';
 import { FileList } from './components/FileList';
 import { LineHint } from './components/LineHint';
-import { visibleComments } from './comment-visibility';
-import { startDraft } from '../../../application/draft';
-import { runAction } from '../../../application/action';
-import { createLatest } from '../../../application/latest';
 import { useTheme } from './useTheme';
-import { goneComments } from '../../../application/placement';
-import { ReviewContext, type Draft, type ReviewCtx } from './review-context';
+import { ReviewContext, type ReviewCtx } from './review-context';
+import type { Session } from '../../../application/session';
+import { reviewViewModel } from './view-model';
 
 function useLayout(): [Layout, (l: Layout) => void] {
   const [layout, setLayout] = useState<Layout>(() => {
@@ -48,177 +42,176 @@ function readView(): SavedView {
   }
 }
 
-export function App({ client }: { client: SessionClient }) {
-  const [theme, toggleTheme] = useTheme();
-  const [layout, setLayout] = useLayout();
-  const [repos, setRepos] = useState<RepoInfo[]>([]);
-  const [saved] = useState(readView);
-  const [repoId, setRepoId] = useState<string | null>(new URLSearchParams(location.search).get('repo') ?? saved.repoId ?? null);
-  const [query, setQuery] = useState<Query>({ mode: saved.mode ?? 'uncommitted', base: saved.base });
-  const [branches, setBranches] = useState<Branches | null>(null);
-  const [data, setData] = useState<DiffResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [showResolved, setShowResolved] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [generalOpen, setGeneralOpen] = useState(false);
+const shallowEqual = (a: unknown[], b: unknown[]) =>
+  a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 
-  useEffect(() => {
-    client.repos().then((list) => {
-      setRepos(list);
-      if (!list.some((r) => r.id === repoId)) setRepoId(list[0]?.id ?? null);
-    }).catch((e: Error) => setError(e.message));
-  }, [client]);
-
-  // Remember the selection across reloads.
-  useEffect(() => {
-    try {
-      localStorage.setItem('reviewer.view', JSON.stringify({ repoId, mode: query.mode, base: query.base }));
-    } catch {
-      /* not remembered */
-    }
-  }, [repoId, query.mode, query.base]);
-
-  // Branch list for the base picker; preselect the default base when branch mode has none yet.
-  useEffect(() => {
-    if (!repoId) return;
-    client.branches(repoId).then(setBranches).catch((e: Error) => setError(e.message));
-  }, [client, repoId]);
-  useEffect(() => {
-    if (query.mode === 'branch' && !query.base && branches?.defaultBase) setQuery({ mode: 'branch', base: branches.defaultBase });
-  }, [query.mode, query.base, branches]);
-
-  // Only the newest diff request may update the page: a slow answer for a repo or mode the reviewer has
-  // already left must never overwrite the current view.
-  const latest = useRef(createLatest());
-  const load = useCallback(async () => {
-    const isCurrent = latest.current.begin();
-    if (!repoId || (query.mode === 'branch' && !query.base)) return;
-    try {
-      const d = await client.diff(repoId, query);
-      if (!isCurrent()) return;
-      setData(d);
-      setError(null);
-    } catch (e) {
-      if (isCurrent()) setError((e as Error).message);
-    }
-  }, [client, repoId, query.mode, query.base]);
-  useEffect(() => { void load(); }, [load]);
-
-  // Live refresh: the server tells us when the repo changed. Re-reading keeps scroll and open drafts,
-  // because components are keyed by file path and the draft lives in App state.
-  useEffect(() => (repoId ? client.subscribe(repoId, () => void load()) : undefined), [client, repoId, load]);
-
-  const toggleViewed = (f: FileDiff, viewed: boolean) =>
-    run(() => client.setViewed(repoId!, query, f.path, viewed ? f.hash : null));
-
-  const addRepo = async (path: string) => {
-    try {
-      const { id } = await client.addRepo(path);
-      setRepos(await client.repos());
-      setRepoId(id);
-      setData(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-
-  /** Run an API change, then re-read the diff so the page always shows the server's state. */
-  const run = (fn: () => Promise<unknown>): Promise<boolean> => runAction(fn, load, setError);
-
-  const all = data?.comments ?? [];
-  const visible = visibleComments(all, showResolved);
-  const open = commentsForPrompt(all);
-  const repo = repos.find((r) => r.id === repoId);
-
+function ReviewBody({ session, showResolved, layout }: { session: Session; showResolved: boolean; layout: Layout }) {
+  const [, render] = useState(0);
+  useLayoutEffect(
+    () =>
+      session.subscribeSelector(
+        (state) => [state.data, state.draft, state.textDrafts, state.error, state.repoId, state.query],
+        () => render((n) => n + 1),
+        shallowEqual,
+      ),
+    [session],
+  );
+  const {
+    repoId,
+    query,
+    data,
+    error,
+    draft,
+    comments: visible,
+    overall,
+    gone,
+    textDrafts,
+  } = reviewViewModel(session, showResolved);
   const ctx: ReviewCtx = {
     comments: visible,
     draft,
-    beginDraft: (file: FileDiff, side, line, extend) => setDraft((d) => startDraft(d, file, side, line, extend)),
-    setDraftText: (text) => setDraft((d) => (d ? { ...d, text } : d)),
-    cancelDraft: () => setDraft(null),
-    submitDraft: (text: string) =>
-      run(async () => {
-        if (!draft || !repoId) return;
-        await client.addComment(repoId, query, {
-          scope: 'line',
-          text,
-          anchor: { path: draft.path, side: draft.side, startLine: draft.start, endLine: draft.end, code: draft.code },
-        });
-        setDraft(null);
-      }),
-    addFileComment: (path, text) => run(() => client.addComment(repoId!, query, { scope: 'file', path, text })),
-    editComment: (id, text) => run(() => client.editComment(repoId!, query, id, text)),
-    deleteComment: (id) => run(() => client.deleteComment(repoId!, query, id)),
-    changeStatus: (ids, action) => run(() => client.changeCommentStatus(repoId!, query, ids, action)),
+    textDrafts,
+    beginDraft: session.beginDraft,
+    setDraftText: session.setDraftText,
+    cancelDraft: session.cancelDraft,
+    submitDraft: session.submitDraft,
+    openTextDraft: session.openTextDraft,
+    setTextDraft: session.setTextDraft,
+    cancelTextDraft: session.cancelTextDraft,
+    addFileComment: (path, text) => session.submitTextDraft(`file:${path}`, { scope: 'file', path, text }),
+    editComment: session.editComment,
+    deleteComment: session.deleteComment,
+    changeStatus: session.changeStatus,
   };
-
-  const copyPrompt = async () => {
-    const text = buildPrompt(
-      { repoName: repo?.name ?? 'the repository', mode: query.mode, base: query.base, branch: data?.branch },
-      all,
-    );
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      setError('Could not copy to the clipboard. Nothing was marked as sent.');
-      return;
-    }
-    await ctx.changeStatus(open.map((c) => c.id), 'confirmCopy');
-  };
-
-  const overall = visible.filter((c) => c.scope === 'overall');
-  const gone = data ? goneComments(data.files, visible) : [];
-
   return (
     <ReviewContext.Provider value={ctx}>
-      <div class="app">
-        <header class="topbar">
-          <span class="title">Reviewer</span>
-          {repo && <span>{repo.name}{data ? ` · ${data.branch}` : ''}</span>}
-          <span class="spacer" />
-          <label class="check"><input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved((e.target as HTMLInputElement).checked)} /> Show resolved</label>
-          <button onClick={() => setGeneralOpen(true)}>General comment</button>
-          <div class="seg" role="group" aria-label="Layout">
-            <button class={layout === 'unified' ? 'on' : ''} onClick={() => setLayout('unified')}>Unified</button>
-            <button class={layout === 'split' ? 'on' : ''} onClick={() => setLayout('split')}>Split</button>
-          </div>
-          <button onClick={toggleTheme}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
-          <button class="primary" disabled={open.length === 0} onClick={copyPrompt}>Copy as prompt ({open.length})</button>
-        </header>
-        <Toolbar
-          repos={repos}
-          repoId={repoId}
-          query={query}
-          branches={branches}
-          onRepo={(id) => { setRepoId(id); setData(null); }}
-          onQuery={(q) => { setQuery(q); setData(null); }}
-          onAddRepo={addRepo}
-          onRefresh={() => void load()}
+      <div class="layout">
+        <FileList
+          files={data?.files ?? []}
+          comments={visible}
+          viewed={data?.viewed ?? {}}
+          onViewed={session.setViewed}
         />
-        <LineHint />
-        {error && <div class="banner">{error}</div>}
-        <div class="layout">
-          <FileList files={data?.files ?? []} comments={visible} viewed={data?.viewed ?? {}} onViewed={toggleViewed} />
-          <main class="content">
-            {generalOpen && (
-              <CommentBox
-                onCancel={() => setGeneralOpen(false)}
-                onSubmit={async (text) => {
-                  if (await run(() => client.addComment(repoId!, query, { scope: 'overall', text }))) setGeneralOpen(false);
-                }}
-              />
-            )}
-            {overall.length > 0 && <CommentThread comments={overall} />}
-            {data ? <DiffView files={data.files} layout={layout} /> : !error && <div class="empty">Loading…</div>}
-            {gone.length > 0 && (
-              <section class="file">
-                <header class="file-head"><span class="path">Unplaced comments</span></header>
-                <div class="row-extra pad"><CommentThread comments={gone} /></div>
-              </section>
-            )}
-          </main>
-        </div>
+        <main class="content">
+          {textDrafts.overall && (
+            <CommentBox
+              key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`}
+              initial={textDrafts.overall.text}
+              onTextChange={(text) => session.setTextDraft('overall', text)}
+              onCancel={() => session.cancelTextDraft('overall')}
+              onSubmit={async (text) => {
+                await session.submitTextDraft('overall', { scope: 'overall', text });
+              }}
+            />
+          )}
+          {overall.length > 0 && <CommentThread comments={overall} />}
+          {data ? <DiffView files={data.files} layout={layout} /> : !error && <div class="empty">Loading…</div>}
+          {gone.length > 0 && (
+            <section class="file">
+              <header class="file-head">
+                <span class="path">Unplaced comments</span>
+              </header>
+              <div class="row-extra pad">
+                <CommentThread comments={gone} />
+              </div>
+            </section>
+          )}
+        </main>
       </div>
     </ReviewContext.Provider>
+  );
+}
+
+export function App({ session }: { session: Session }) {
+  const [, render] = useState(0);
+  const [theme, toggleTheme] = useTheme();
+  const [layout, setLayout] = useLayout();
+  const [saved] = useState(readView);
+  const [showResolved, setShowResolved] = useState(false);
+  useEffect(() => {
+    const off = session.subscribeSelector(
+      (state) => [state.repoId, state.query, state.repos, state.branches, state.data, state.error, state.copyPending],
+      () => render((n) => n + 1),
+      shallowEqual,
+    );
+    void session.initialize(new URLSearchParams(location.search).get('repo') ?? saved.repoId, {
+      mode: saved.mode ?? 'uncommitted',
+      base: saved.base,
+    });
+    return () => {
+      off();
+      session.dispose();
+    };
+  }, [session, saved]);
+  const vm = reviewViewModel(session, showResolved);
+  const { repoId, query, repos, branches, data, error, open, repo } = vm;
+  useEffect(() => {
+    if (!repoId) return;
+    try {
+      localStorage.setItem('reviewer.view', JSON.stringify({ repoId, mode: query.mode, base: query.base }));
+    } catch {
+      /* unavailable */
+    }
+  }, [repoId, query.mode, query.base]);
+  const copyPrompt = () => session.copyPrompt((text) => navigator.clipboard.writeText(text));
+  const setQuery = (next: Query) => {
+    if (repoId) session.activate(repoId, next);
+  };
+  return (
+    <div class="app">
+      <header class="topbar">
+        <span class="title">Reviewer</span>
+        {repo && (
+          <span>
+            {repo.name}
+            {data ? ` · ${data.branch}` : ''}
+          </span>
+        )}
+        <span class="spacer" />
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={showResolved}
+            onChange={(e) => setShowResolved((e.target as HTMLInputElement).checked)}
+          />{' '}
+          Show resolved
+        </label>
+        <button disabled={!data} onClick={() => session.openTextDraft('overall')}>
+          General comment
+        </button>
+        <div class="seg" role="group" aria-label="Layout">
+          <button class={layout === 'unified' ? 'on' : ''} onClick={() => setLayout('unified')}>
+            Unified
+          </button>
+          <button class={layout === 'split' ? 'on' : ''} onClick={() => setLayout('split')}>
+            Split
+          </button>
+        </div>
+        <button onClick={toggleTheme}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
+        <button class="primary" disabled={open.length === 0} onClick={copyPrompt}>
+          Copy as prompt ({open.length})
+        </button>
+      </header>
+      <Toolbar
+        repos={repos}
+        repoId={repoId}
+        query={query}
+        branches={branches}
+        onRepo={(id) => session.activate(id, query)}
+        onQuery={setQuery}
+        onAddRepo={session.addRepo}
+        onRefresh={() => void session.refresh()}
+      />
+      <LineHint />
+      {(error || vm.copyPending) && (
+        <div class="banner">
+          {error ?? 'Prompt copied. Confirmation is pending.'}{' '}
+          {vm.copyPending && (
+            <button onClick={() => void session.confirmCopy(vm.copyPending!)}>Retry confirmation</button>
+          )}
+        </div>
+      )}
+      <ReviewBody key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} layout={layout} />
+    </div>
   );
 }

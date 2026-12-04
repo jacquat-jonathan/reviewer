@@ -1,4 +1,3 @@
-import { useState } from 'preact/hooks';
 import { changesCommentStatus } from '../../../../domain/comment';
 import type { Comment } from '../../../../domain/types';
 import { useReview } from '../review-context';
@@ -6,7 +5,8 @@ import { CommentBox } from './CommentBox';
 
 function CommentItem({ c }: { c: Comment }) {
   const ctx = useReview();
-  const [editing, setEditing] = useState(false);
+  const key = `edit:${c.id}`;
+  const editing = ctx.textDrafts[key];
   const a = c.anchor;
   const where = a ? (a.startLine === a.endLine ? `line ${a.startLine}` : `lines ${a.startLine}–${a.endLine}`) : '';
   return (
@@ -17,18 +17,19 @@ function CommentItem({ c }: { c: Comment }) {
         {c.status === 'resolved' && <span class="badge">resolved</span>}
         {c.outdated && <span class="badge warn">outdated</span>}
         <span class="spacer" />
-        {!editing && c.status === 'open' && <button onClick={() => setEditing(true)}>Edit</button>}
+        {!editing && c.status === 'open' && <button onClick={() => { ctx.openTextDraft(key); ctx.setTextDraft(key, c.text); }}>Edit</button>}
         {changesCommentStatus(c.status, 'reopen') && <button onClick={() => ctx.changeStatus([c.id], 'reopen')}>Reopen</button>}
         {changesCommentStatus(c.status, 'resolve') && <button onClick={() => ctx.changeStatus([c.id], 'resolve')}>Resolve</button>}
         <button onClick={() => ctx.deleteComment(c.id)}>Delete</button>
       </div>
       {editing ? (
         <CommentBox
-          initial={c.text}
+          initial={editing.text}
+          onTextChange={(text) => ctx.setTextDraft(key, text)}
           submitLabel="Save"
-          onCancel={() => setEditing(false)}
+          onCancel={() => ctx.cancelTextDraft(key)}
           onSubmit={async (t) => {
-            if (await ctx.editComment(c.id, t)) setEditing(false); // stay open, with the text, if saving failed
+            await ctx.editComment(c.id, t);
           }}
         />
       ) : (
