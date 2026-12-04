@@ -63,6 +63,17 @@ Binary files a/i.png and b/i.png differ
     expect(f.hunks).toEqual([]);
   });
 
+  it('detects the binary patch form and ignores preamble text', () => {
+    const [file] = parseDiff('Preamble\ndiff --git a/img.bin b/img.bin\nGIT binary patch\nliteral 0');
+    expect(file).toMatchObject({ path: 'img.bin', status: 'binary', hunks: [] });
+    expect(parseDiff('No file headers')).toEqual([]);
+  });
+
+  it('uses the destination on unequal-length headers and the rename metadata when present', () => {
+    const [file] = parseDiff('diff --git a/a b/long\nrename from a\nrename to long');
+    expect(file).toMatchObject({ path: 'long', oldPath: 'a', status: 'renamed' });
+  });
+
   it('handles no newline at end of file', () => {
     const [f] = parseDiff(`diff --git a/a b/a
 --- a/a

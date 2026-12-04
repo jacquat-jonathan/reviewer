@@ -1,5 +1,5 @@
 import type { CommentInput } from '../domain/comment';
-import type { Anchor } from '../domain/types';
+import type { Anchor, Comment } from '../domain/types';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -28,4 +28,23 @@ export function decodeCommentInput(value: Record<string, unknown>): CommentInput
   if (scope === 'overall' && path === undefined && anchor === undefined) return { scope, text };
   if (scope === 'file' && isNonemptyString(path) && anchor === undefined) return { scope, text, path };
   if (scope === 'line' && path === undefined && isAnchor(anchor)) return { scope, text, anchor };
+}
+
+function validateComment(value: unknown, allowLegacyLine: boolean): value is Comment {
+  if (!isRecord(value)) return false;
+  const { id, status, outdated, createdAt } = value;
+  // Older text-only edits removed the anchor from persisted line comments.
+  const legacyLine = allowLegacyLine && value.scope === 'line' && value.anchor === undefined
+    && value.path === undefined && typeof value.text === 'string';
+  if (!legacyLine && !decodeCommentInput(value)) return false;
+  return isNonemptyString(id) && isNonemptyString(createdAt) && Number.isFinite(Date.parse(createdAt))
+    && typeof outdated === 'boolean' && (status === 'open' || status === 'sent' || status === 'resolved');
+}
+
+export function isComment(value: unknown): value is Comment {
+  return validateComment(value, false);
+}
+
+export function isSavedComment(value: unknown): value is Comment {
+  return validateComment(value, true);
 }

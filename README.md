@@ -15,6 +15,7 @@ ln -s ~/Developer/reviewer/bin/review /usr/local/bin/review   # or any folder on
 
 ```sh
 review ~/migrosonline/migrosapp        # or run `review` inside a repo
+review --help                           # show usage and examples
 review . --no-open                      # print the URL, do not open the browser
 ```
 
@@ -45,3 +46,22 @@ npm run build     # builds the web page into dist/web
 There is no separate dev server for the page: after changing `src/adapters/in/preact`, run `npm run build` and reload. The local API only accepts requests from its own address (`127.0.0.1` or `localhost` on its port), which keeps other web pages from reading your code through the browser.
 
 Drafts are kept in the current browser tab while it remains open. Switching repositories or comparisons preserves each review's drafts for the rest of that session; reloading or closing the tab discards unsaved drafts. Saved comments remain on the server.
+
+## Validation
+
+Use the Node version in `.node-version` and the npm version in `package.json`.
+Run `npm ci`, `npx playwright install chromium`, and then `npm run validate`. The command checks TypeScript and
+typed Oxlint, verifies the lint rules with fault and control fixtures, builds
+the browser app, runs Vitest with V8 coverage, and runs the Playwright scenarios
+in Chromium. Review domain and application modules cannot import adapters or
+platform dependencies. Browser views access network data through the review
+session and view models.
+
+The module coverage report is written to `coverage/modules.md`, with exact
+counts in `coverage/modules.json` and per-file details in `coverage/`.
+GitHub Actions publishes the module table and uploads the coverage and JUnit
+reports, Playwright HTML report, and traces retained on failure. Assign every new production TypeScript file to a module in
+`scripts/coverage-modules.json`. Every module must reach at least 90% on
+each of statements, branches, functions and lines. The gate compares exact
+counts before rounding and includes executable files the test suite never
+loads. Metrics with no executable items are marked as not applicable.

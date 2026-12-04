@@ -91,7 +91,7 @@ export async function listBranches(
 ): Promise<{ local: string[]; remote: string[]; defaultBase: string | null }> {
   await assertGitRepo(repo);
   const refs = async (prefix: string) =>
-    (await run(repo, ['for-each-ref', '--format=%(refname:short)', prefix])).stdout
+    (await run(repo, ['for-each-ref', '--format=%(refname:strip=2)', prefix])).stdout
       .split('\n')
       .map((s) => s.trim())
       .filter((s) => s && !s.endsWith('/HEAD'));

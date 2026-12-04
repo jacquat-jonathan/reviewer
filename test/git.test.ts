@@ -3,7 +3,7 @@ import { stat, readFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeTmpRepo } from './helpers/tmpRepo';
-import { getRawDiff, listBranches, assertGitRepo, ReviewerError } from '../src/adapters/out/git/git';
+import { getRawDiff, listBranches, currentBranch, assertGitRepo, ReviewerError } from '../src/adapters/out/git/git';
 
 describe('getRawDiff', () => {
   it('uncommitted diff includes modified and staged files', async () => {
@@ -66,6 +66,21 @@ describe('getRawDiff', () => {
     await expect(getRawDiff(r.dir, 'branch', 'nope')).rejects.toThrow(/nope/);
   });
 
+  it('requires a base for a branch review and rejects unrelated history', async () => {
+    const repo = await makeTmpRepo({ 'a.txt': 'one\n' });
+    await expect(getRawDiff(repo.dir, 'branch')).rejects.toThrow(/base branch is required/);
+    await repo.git('checkout', '-q', '--orphan', 'unrelated');
+    await repo.git('commit', '-q', '-m', 'Unrelated root');
+    await expect(getRawDiff(repo.dir, 'branch', 'main')).rejects.toThrow(/No common ancestor/);
+  });
+
+  it('identifies the checked-out branch and detached HEAD', async () => {
+    const repo = await makeTmpRepo({ 'a.txt': 'one\n' });
+    expect(await currentBranch(repo.dir)).toBe('main');
+    await repo.git('checkout', '-q', '--detach', 'HEAD');
+    expect(await currentBranch(repo.dir)).toBe('HEAD');
+  });
+
   it('path with spaces and unicode name works', async () => {
     const r = await makeTmpRepo({ 'dir x/héllo wörld.txt': 'a\n' });
     await r.write('dir x/héllo wörld.txt', 'b\n');
@@ -77,6 +92,17 @@ describe('getRawDiff', () => {
 });
 
 describe('listBranches', () => {
+  it('uses a remote default base when local branches offer none and omits remote HEAD', async () => {
+    const repo = await makeTmpRepo({ 'a.txt': 'one\n' });
+    await repo.git('branch', '-m', 'feature');
+    expect((await listBranches(repo.dir)).defaultBase).toBeNull();
+    await repo.git('update-ref', 'refs/remotes/origin/master', 'HEAD');
+    await repo.git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/master');
+    expect(await listBranches(repo.dir)).toEqual({
+      local: ['feature'], remote: ['origin/master'], defaultBase: 'origin/master',
+    });
+  });
+
   it('lists local branches and picks develop, else main, as default base', async () => {
     const r = await makeTmpRepo({ 'a.txt': 'one\n' });
     expect((await listBranches(r.dir)).defaultBase).toBe('main');

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createApp } from '../src/bootstrap/server';
 import { ReviewStorageError } from '../src/adapters/out/filesystem/review-json';
 import { legacyReview, saveReview } from './helpers/savedReview';
+import { diffResponse, lineComment, unsupportedReview } from './fixtures/review-http';
 import { makeTmpRepo } from './helpers/tmpRepo';
 
 const closers: Array<() => Promise<void>> = [];
@@ -171,12 +172,13 @@ describe('app', () => {
     const raw = await legacyReview();
     const pathname = await saveReview(s.dataDir, s.repo.dir, raw);
     const first = await s.api(`${url}/diff`);
-    const original = JSON.parse(raw).comments[0];
     expect(first.status).toBe(200);
-    expect(first.body.comments).toEqual([original]);
+    expect(first.body).toEqual({
+      ...diffResponse, files: [{ ...diffResponse.files[0], hash: expect.stringMatching(/^[a-f0-9]{40}$/) }],
+    });
     expect(await readFile(pathname, 'utf8')).toBe(raw);
 
-    const expected = { ...original, text: 'Edited over HTTP' };
+    const expected = { ...lineComment, text: 'Edited over HTTP' };
     expect(await s.post(`${url}/comments/legacy-line`, { text: expected.text }, 'PATCH')).toEqual({ status: 200, body: expected });
     expect((await s.api(`${url}/diff`)).body.comments).toEqual([expected]);
     expect(JSON.parse(await readFile(pathname, 'utf8'))).toEqual({ version: 1, comments: [expected], viewed: {} });
@@ -212,7 +214,7 @@ describe('app', () => {
     const s = await setup();
     const url = `/api/repos/${s.id}`;
     const pathname = await saveReview(s.dataDir, s.repo.dir, raw);
-    const expected = { status, body: { code, error: expect.any(String) } };
+    const expected = status === unsupportedReview.status ? unsupportedReview : { status, body: { code, error: expect.any(String) } };
     expect(await s.api(`${url}/diff`)).toEqual(expected);
     expect(await s.post(`${url}/comments`, { scope: 'overall', text: 'new' })).toEqual(expected);
     expect(await readFile(pathname, 'utf8')).toBe(raw);

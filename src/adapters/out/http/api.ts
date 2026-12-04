@@ -1,13 +1,16 @@
 import type { CommentStatusAction } from '../../../domain/comment';
-import type { Comment, CommentStatus } from '../../../domain/types';
-import type { Branches, DiffResponse, NewComment, Query, RepoInfo } from '../../../contracts/http/review-contract';
+import type { CommentStatus } from '../../../domain/types';
+import type { NewComment, Query } from '../../../contracts/http/review-contract';
+import { isComment } from '../../../contracts/review-value';
+import { decodeHttpError, isAck, isBranches, isDiff, isEdited, isRegistered, isRepos } from '../../../contracts/http/review-response';
 export type { Branches, DiffResponse, NewComment, Query, RepoInfo } from '../../../contracts/http/review-contract';
 
-async function call<T>(url: string, init?: RequestInit): Promise<T> {
+async function call<T>(url: string, valid: (body: unknown) => body is T, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((body as { error?: string }).error ?? res.statusText);
-  return body as T;
+  const body: unknown = await res.json().catch(() => undefined);
+  if (!res.ok) throw decodeHttpError(body, res.status, res.statusText);
+  if (!valid(body)) throw new Error('Reviewer server returned an invalid response.');
+  return body;
 }
 const json = (method: string, body: unknown): RequestInit => ({
   method,
@@ -24,19 +27,19 @@ const statusByAction = {
 } satisfies Record<CommentStatusAction, CommentStatus>;
 
 export const api = {
-  repos: () => call<RepoInfo[]>('/api/repos'),
-  addRepo: (path: string) => call<{ id: string }>('/api/repos', json('POST', { path })),
-  branches: (id: string) => call<Branches>(`${r(id)}/branches`),
-  diff: (id: string, q: Query) => call<DiffResponse>(`${r(id)}/diff${qs(q)}`),
-  addComment: (id: string, q: Query, c: NewComment) => call<Comment>(`${r(id)}/comments${qs(q)}`, json('POST', c)),
+  repos: () => call('/api/repos', isRepos),
+  addRepo: (path: string) => call('/api/repos', isRegistered, json('POST', { path })),
+  branches: (id: string) => call(`${r(id)}/branches`, isBranches),
+  diff: (id: string, q: Query) => call(`${r(id)}/diff${qs(q)}`, isDiff),
+  addComment: (id: string, q: Query, c: NewComment) => call(`${r(id)}/comments${qs(q)}`, isComment, json('POST', c)),
   editComment: (id: string, q: Query, cid: string, text: string) =>
-    call<Comment | null>(`${r(id)}/comments/${cid}${qs(q)}`, json('PATCH', { text })),
+    call(`${r(id)}/comments/${cid}${qs(q)}`, isEdited, json('PATCH', { text })),
   deleteComment: (id: string, q: Query, cid: string) =>
-    call<{ ok: true }>(`${r(id)}/comments/${cid}${qs(q)}`, { method: 'DELETE' }),
+    call(`${r(id)}/comments/${cid}${qs(q)}`, isAck, { method: 'DELETE' }),
   changeCommentStatus: (id: string, q: Query, ids: string[], action: CommentStatusAction) =>
-    call<{ ok: true }>(`${r(id)}/comments/status${qs(q)}`, json('POST', { ids, status: statusByAction[action] })),
+    call(`${r(id)}/comments/status${qs(q)}`, isAck, json('POST', { ids, status: statusByAction[action] })),
   setViewed: (id: string, q: Query, path: string, hash: string | null) =>
-    call<{ ok: true }>(`${r(id)}/viewed${qs(q)}`, json('POST', { path, hash })),
+    call(`${r(id)}/viewed${qs(q)}`, isAck, json('POST', { path, hash })),
 };
 
 /** Calls onChange whenever the server reports that the repo changed. Returns an unsubscribe function. */

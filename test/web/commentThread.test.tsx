@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import { useState } from 'preact/hooks';
+import { afterEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import type { Comment } from '../../src/domain/types';
+import { CommentThread } from '../../src/adapters/in/preact/components/CommentThread';
+import { ReviewContext, type ReviewCtx } from '../../src/adapters/in/preact/review-context';
+
+afterEach(cleanup);
+
+it('preserves a failed edit for retry and closes the editor after a successful save', async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const comment: Comment = {
+    id: 'c1', scope: 'line', text: 'original', status: 'open', outdated: false, createdAt: '2026-01-01',
+    anchor: { path: 'a.txt', side: 'new', startLine: 2, endLine: 3, code: ['one', 'two'] },
+  };
+  const editComment = vi.fn<(id: string, text: string) => Promise<boolean>>()
+    .mockResolvedValueOnce(false)
+    .mockResolvedValueOnce(true);
+  function Harness() {
+    const [drafts, setDrafts] = useState<Record<string, { text: string }>>({});
+    const context: ReviewCtx = {
+    comments: [comment], draft: null, textDrafts: drafts,
+    openTextDraft(key) { setDrafts((d) => ({ ...d, [key]: { text: '' } })); },
+    setTextDraft(key, text) { setDrafts((d) => ({ ...d, [key]: { text } })); },
+    cancelTextDraft(key) { setDrafts((d) => { const next = { ...d }; delete next[key]; return next; }); },
+    beginDraft() {}, setDraftText() {}, cancelDraft() {},
+    async submitDraft() { return true; },
+    async addFileComment() { return true; },
+    async editComment(id, text) { const ok = await editComment(id, text); if (ok) setDrafts({}); return ok; },
+    async deleteComment() { return true; },
+    async changeStatus() { return true; },
+  };
+    return <ReviewContext.Provider value={context}><CommentThread comments={[comment]} /></ReviewContext.Provider>;
+  }
+  render(<Harness />);
+  expect(screen.getByText('lines 2–3')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  const input = screen.getByRole<HTMLTextAreaElement>('textbox');
+  fireEvent.input(input, { target: { value: 'edited' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+  expect(editComment).toHaveBeenNthCalledWith(1, 'c1', 'edited');
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('edited');
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+  expect(editComment).toHaveBeenNthCalledWith(2, 'c1', 'edited');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+  expect(editComment).toHaveBeenCalledTimes(2);
+});
+
+it('offers actions matching each lifecycle status', () => {
+  const base = { scope: 'overall', createdAt: '2026-01-01', outdated: false } as const;
+  const sent: Comment = { ...base, id: 'sent', text: 'Awaiting follow-up', status: 'sent', outdated: true };
+  const resolved: Comment = { ...base, id: 'resolved', text: 'Finished', status: 'resolved' };
+  const changeStatus = vi.fn(async () => true);
+  const deleteComment = vi.fn(async () => true);
+  const context: ReviewCtx = {
+    comments: [sent, resolved], draft: null, textDrafts: {}, openTextDraft() {}, setTextDraft() {}, cancelTextDraft() {},
+    beginDraft() {}, setDraftText() {}, cancelDraft() {},
+    async submitDraft() { return true; },
+    async addFileComment() { return true; },
+    async editComment() { return true; },
+    deleteComment, changeStatus,
+  };
+  render(<ReviewContext.Provider value={context}><CommentThread comments={context.comments} /></ReviewContext.Provider>);
+  expect(screen.getByText('outdated')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  const [sentActions, resolvedActions] = screen.getAllByRole('button', { name: 'Reopen' });
+  fireEvent.click(sentActions);
+  expect(changeStatus).toHaveBeenLastCalledWith([sent.id], 'reopen');
+  fireEvent.click(resolvedActions);
+  expect(changeStatus).toHaveBeenLastCalledWith([resolved.id], 'reopen');
+  fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+  expect(changeStatus).toHaveBeenLastCalledWith([sent.id], 'resolve');
+  fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[1]);
+  expect(deleteComment).toHaveBeenCalledWith(resolved.id);
+});

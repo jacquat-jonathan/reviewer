@@ -1,20 +1,8 @@
 import { ReviewStorageError } from '../../../application/review-errors';
 import type { ReviewData } from '../../../application/review';
-import type { Comment } from '../../../domain/types';
-import { decodeCommentInput, isNonemptyString, isRecord } from '../../../contracts/decode';
+import { isSavedComment, isNonemptyString, isRecord } from '../../../contracts/review-value';
 
 export { ReviewStorageError } from '../../../application/review-errors';
-
-function isComment(value: unknown): value is Comment {
-  if (!isRecord(value)) return false;
-  const { id, status, outdated, createdAt } = value;
-  // Older text-only edits removed the anchor from persisted line comments.
-  const legacyLine = value.scope === 'line' && value.anchor === undefined
-    && value.path === undefined && typeof value.text === 'string';
-  if (!legacyLine && !decodeCommentInput(value)) return false;
-  return isNonemptyString(id) && isNonemptyString(createdAt) && Number.isFinite(Date.parse(createdAt))
-    && typeof outdated === 'boolean' && (status === 'open' || status === 'sent' || status === 'resolved');
-}
 
 function invalid(): never {
   throw new ReviewStorageError('review_invalid', 'Saved review has an invalid format. The original file was preserved.');
@@ -38,7 +26,7 @@ export function decodeReview(raw: string): ReviewData {
 
   const comments = version === undefined && !Object.hasOwn(value, 'comments') ? [] : value.comments;
   const viewed = version === undefined && !Object.hasOwn(value, 'viewed') ? {} : value.viewed;
-  if (!Array.isArray(comments) || !comments.every(isComment) || !isRecord(viewed)) return invalid();
+  if (!Array.isArray(comments) || !comments.every(isSavedComment) || !isRecord(viewed)) return invalid();
   if (new Set(comments.map(({ id }) => id)).size !== comments.length) return invalid();
   const entries = Object.entries(viewed);
   if (!entries.every(([path, hash]) => isNonemptyString(path) && isNonemptyString(hash))) return invalid();

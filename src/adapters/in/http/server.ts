@@ -9,7 +9,7 @@ import type { Query, RepoInfo, RepositoryRegistry } from '../../../application/r
 import type { ReviewErrorResponse } from '../../../contracts/http/review-contract';
 import type { CommentStatusAction } from '../../../domain/comment';
 import type { CommentStatus } from '../../../domain/types';
-import { decodeCommentInput, isNonemptyString, isRecord } from '../../../contracts/decode';
+import { decodeCommentInput, isNonemptyString, isRecord } from '../../../contracts/review-value';
 import type { createSubscriptions } from './subscriptions';
 
 const statusActions = {
