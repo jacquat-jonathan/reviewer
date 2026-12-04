@@ -10,10 +10,12 @@
     "test": "vitest run",
     "dev": "tsx src/bootstrap/cli.ts",
     "build": "vite build",
+    "test:e2e": "playwright test",
     "lint:architecture": "oxlint src/domain src/application",
     "pretest": "npm run lint:architecture"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@preact/preset-vite": "^2.10.6",
     "@testing-library/preact": "^3.2.6",
     "@types/node": "^26.6.11",

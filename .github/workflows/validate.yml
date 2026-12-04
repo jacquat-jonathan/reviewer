@@ -28,3 +28,7 @@ jobs:
         run: npx tsc --noEmit
       - name: Run tests
         run: npm test
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Run browser tests
+        run: npm run test:e2e
