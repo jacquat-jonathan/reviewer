@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { FileDiff } from '../../../domain/types';
-import { currentFileSection, fileIndex, jumpToComment, jumpToFile } from './navigation';
+import type { RepoInfo } from '../../../application/review-model';
+import type { PaletteItem } from './components/CommandPalette';
+import { currentFileSection, fileIndex, jumpToComment, jumpToFile, jumpToFileIndex } from './navigation';
 
 export type CommandGroup = 'Navigate' | 'Review' | 'View';
 
@@ -10,6 +12,8 @@ export type Command = {
   group: CommandGroup;
   /** The key that runs it, as KeyboardEvent.key reports it. */
   key?: string;
+  /** The key is pressed with Cmd (macOS) or Ctrl, and then works while typing in a field too. */
+  mod?: boolean;
   run: () => void;
   /** False when it cannot run right now (nothing to copy, no diff yet…). */
   enabled: boolean;
@@ -26,6 +30,7 @@ export type CommandDeps = {
   openCount: number;
   openSettings: () => void;
   openShortcuts: () => void;
+  openPalette: () => void;
   toggleLayout: () => void;
   refresh: () => void;
 };
@@ -67,16 +72,36 @@ export function buildCommands(d: CommandDeps): Command[] {
     { id: 'toggle-layout', title: 'Switch between unified and split', group: 'View', key: 'l', enabled: true, run: d.toggleLayout },
     { id: 'settings', title: 'Open settings', group: 'View', key: ',', enabled: true, run: d.openSettings },
     { id: 'shortcuts', title: 'Show keyboard shortcuts', group: 'View', key: '?', enabled: true, run: d.openShortcuts },
+    { id: 'palette', title: 'Open the command palette', group: 'View', key: 'k', mod: true, enabled: true, run: d.openPalette },
   ];
 }
 
-/** Typing in a field, or a dialog being open, keeps the keys for themselves. */
-function ignored(e: KeyboardEvent): boolean {
-  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return true;
-  const t = e.target as HTMLElement | null;
-  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return true;
-  return !!document.querySelector('.modal-backdrop');
+export const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** How a command's key is written for this platform: "j", "⌘K" or "Ctrl+K". */
+export function keyLabel(command: Command): string {
+  if (!command.key) return '';
+  if (!command.mod) return command.key;
+  return `${isMac() ? '⌘' : 'Ctrl+'}${command.key.toUpperCase()}`;
 }
+
+/** Everything the command palette can find: the commands that can run now, each file, and the other repositories. */
+export function paletteItems(commands: Command[], files: FileDiff[], repos: { list: RepoInfo[]; current: string | null; switchTo: (id: string) => void } | null): PaletteItem[] {
+  return [
+    ...commands
+      .filter((c) => c.enabled && c.id !== 'palette')
+      .map((c) => ({ id: `command:${c.id}`, label: c.title, hint: keyLabel(c), run: c.run })),
+    ...files.map((f, i) => ({ id: `file:${f.path}`, label: f.path, hint: 'File', run: () => jumpToFileIndex(i) })),
+    ...(repos?.list ?? [])
+      .filter((r) => r.id !== repos!.current)
+      .map((r) => ({ id: `repo:${r.id}`, label: `Switch to ${r.name}`, hint: 'Repository', run: () => repos!.switchTo(r.id) })),
+  ];
+}
+
+const typing = (e: KeyboardEvent) => {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+};
 
 /** Run a command when its key is pressed anywhere on the page. */
 export function useShortcuts(commands: Command[]): void {
@@ -86,8 +111,11 @@ export function useShortcuts(commands: Command[]): void {
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (ignored(e)) return;
-      const command = latestRef.current.find((c) => c.key === e.key);
+      // An open dialog keeps the keys for itself, and so does a field being typed in, except for Cmd/Ctrl keys.
+      if (e.defaultPrevented || e.altKey || document.querySelector('.modal-backdrop')) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod && typing(e)) return;
+      const command = latestRef.current.find((c) => c.key === e.key && !!c.mod === mod);
       if (!command?.enabled) return;
       e.preventDefault();
       command.run();

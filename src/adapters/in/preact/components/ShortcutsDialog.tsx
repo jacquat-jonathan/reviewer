@@ -1,4 +1,4 @@
-import type { Command, CommandGroup } from '../commands';
+import { keyLabel, type Command, type CommandGroup } from '../commands';
 import { Modal } from './Modal';
 
 const GROUPS: CommandGroup[] = ['Navigate', 'Review', 'View'];
@@ -14,7 +14,7 @@ export function ShortcutsDialog(props: { commands: Command[]; onClose: () => voi
               .filter((c) => c.group === group && c.key)
               .map((c) => (
                 <div key={c.id} class="shortcut">
-                  <dt><kbd>{c.key}</kbd></dt>
+                  <dt><kbd>{keyLabel(c)}</kbd></dt>
                   <dd>{c.title}</dd>
                 </div>
               ))}

@@ -97,6 +97,13 @@ it('exposes review controls, saved comments, and retry after copy confirmation f
   fireEvent.keyDown(document, { key: 'c' }); fireEvent.click(screen.getByText('Cancel'));
   fireEvent.keyDown(document, { key: 'r' });
   fireEvent.keyDown(document, { key: 'y' }); fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+  fireEvent.input(screen.getByLabelText('Search commands'), { target: { value: 'settings' } });
+  fireEvent.keyDown(screen.getByLabelText('Search commands'), { key: 'Enter' });
+  expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.click(screen.getByTitle('Command palette')); fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.keyDown(document, { key: ',' });
   expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
   fireEvent.click(within(screen.getByRole('group', { name: 'Theme' })).getByText('Dark'));

@@ -7,7 +7,8 @@ import { DiffView } from './components/DiffView';
 import { PromptDialog } from './components/PromptDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
-import { buildCommands, useShortcuts } from './commands';
+import { buildCommands, keyLabel, paletteItems, useShortcuts } from './commands';
+import { CommandPalette } from './components/CommandPalette';
 import { FileList } from './components/FileList';
 import { LineHint } from './components/LineHint';
 import { promptOptions, useSettings, type Layout, type Settings } from './settings';
@@ -109,7 +110,7 @@ export function App({ session }: { session: Session }) {
   const [settings, updateSettings] = useSettings();
   const { layout } = settings;
   const setLayout = (l: Layout) => updateSettings({ layout: l });
-  const [dialog, setDialog] = useState<'prompt' | 'settings' | 'shortcuts' | null>(null);
+  const [dialog, setDialog] = useState<'prompt' | 'settings' | 'shortcuts' | 'palette' | null>(null);
   const [showResolved, setShowResolved] = useState(false);
   useEffect(() => {
     const off = session.subscribeSelector(
@@ -148,6 +149,7 @@ export function App({ session }: { session: Session }) {
     openCount: open.length,
     openSettings: () => setDialog('settings'),
     openShortcuts: () => setDialog('shortcuts'),
+    openPalette: () => setDialog('palette'),
     toggleLayout: () => setLayout(layout === 'split' ? 'unified' : 'split'),
     refresh: () => void session.refresh(),
   });
@@ -184,6 +186,7 @@ export function App({ session }: { session: Session }) {
           </button>
         </div>
         <button onClick={() => setDialog('settings')} title="Theme, font size, diff display…">Settings</button>
+        <button class="quiet" onClick={() => setDialog('palette')} title="Command palette">{keyLabel(commands.find((c) => c.id === 'palette')!)}</button>
         {agentMode ? (
           <>
             <button class="primary" disabled={!agent || agent.closed || !!agent.activeBatchId || agentBusy || open.length === 0} onClick={() => void session.sendToAgent()}>
@@ -220,6 +223,12 @@ export function App({ session }: { session: Session }) {
       </fieldset>
       {preview !== null && (
         <PromptDialog text={preview} count={open.length} onCopy={copyPrompt} onClose={() => setDialog(null)} onEditTemplate={() => setDialog('settings')} />
+      )}
+      {dialog === 'palette' && (
+        <CommandPalette
+          items={paletteItems(commands, data?.files ?? [], agentMode ? null : { list: repos, current: repoId, switchTo: (id) => session.activate(id, query) })}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'shortcuts' && <ShortcutsDialog commands={commands} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && (

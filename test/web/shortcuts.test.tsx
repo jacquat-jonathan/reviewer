@@ -73,7 +73,7 @@ const fileB: FileDiff = { ...fileA, path: 'b.txt' };
 function deps(over: Partial<CommandDeps> = {}): CommandDeps {
   return {
     files: [fileA, fileB], viewed: {}, setViewed: vi.fn(), canComment: true, openGeneralComment: vi.fn(), openPrompt: vi.fn(),
-    openCount: 2, openSettings: vi.fn(), openShortcuts: vi.fn(), toggleLayout: vi.fn(), refresh: vi.fn(), ...over,
+    openCount: 2, openSettings: vi.fn(), openShortcuts: vi.fn(), openPalette: vi.fn(), toggleLayout: vi.fn(), refresh: vi.fn(), ...over,
   };
 }
 const byId = (commands: Command[], id: string) => commands.find((c) => c.id === id)!;
@@ -132,6 +132,11 @@ describe('useShortcuts', () => {
     fireEvent.keyDown(document, { key: 'x' });
     fireEvent.keyDown(document, { key: ',', metaKey: true });
     fireEvent.keyDown(document, { key: ',', ctrlKey: true });
+    fireEvent.keyDown(document, { key: 'k' });
+    expect(d.openPalette).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByLabelText('field'), { key: 'k', metaKey: true }); // works while typing
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(d.openPalette).toHaveBeenCalledTimes(2);
     fireEvent.keyDown(document, { key: ',', altKey: true });
     fireEvent.keyDown(screen.getByLabelText('field'), { key: ',' });
     const backdrop = document.createElement('div'); backdrop.className = 'modal-backdrop'; document.body.append(backdrop);
@@ -149,6 +154,6 @@ it('lists every command that has a key, by group', () => {
   render(<ShortcutsDialog commands={buildCommands(deps())} onClose={vi.fn()} />);
   expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();
   expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Navigate', 'Review', 'View']);
-  expect(document.querySelectorAll('kbd')).toHaveLength(13);
+  expect(document.querySelectorAll('kbd')).toHaveLength(14);
   expect(screen.getByText('Next file').previousElementSibling?.textContent).toBe('j');
 });

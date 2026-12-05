@@ -31,6 +31,11 @@ export function jumpToFile(direction: 1 | -1): boolean {
   return !!target;
 }
 
+/** Scroll a file's header to the top, by its index in the diff. */
+export function jumpToFileIndex(index: number): void {
+  document.getElementById(`file-${index}`)?.scrollIntoView({ block: 'start' });
+}
+
 /** Bring the next (or previous) comment to the middle of the screen and flash it. Returns false when there is none. */
 export function jumpToComment(direction: 1 | -1): boolean {
   const comments = Array.from(document.querySelectorAll<HTMLElement>('.comment'));
