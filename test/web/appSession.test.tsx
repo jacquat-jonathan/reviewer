@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
 import { App } from '../../src/adapters/in/preact/App';
 import { createSession, type SessionClient } from '../../src/application/session';
 
@@ -89,10 +89,21 @@ it('exposes review controls, saved comments, and retry after copy confirmation f
   expect(screen.queryByText('Done')).toBeNull();
   fireEvent.click(screen.getByLabelText('Show resolved')); expect(screen.getByText('Done')).toBeTruthy();
   fireEvent.click(screen.getByText('Unified')); fireEvent.click(screen.getByText('Split'));
-  fireEvent.click(screen.getByText('Dark theme')); expect(screen.getByText('Light theme')).toBeTruthy();
+  fireEvent.click(screen.getByText('Settings'));
+  fireEvent.click(within(screen.getByRole('group', { name: 'Theme' })).getByText('Dark'));
+  expect(document.documentElement.dataset.theme).toBe('dark');
+  fireEvent.click(screen.getByRole('button', { name: 'Done' })); expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByText('General comment')); fireEvent.click(screen.getByText('Cancel'));
   fireEvent.click(screen.getByText('Copy as prompt (3)'));
+  const preview = within(screen.getByRole('dialog'));
+  expect(preview.getByLabelText('Prompt').textContent).toContain('Line location unavailable');
+  expect(clipboard).not.toHaveBeenCalled();
+  fireEvent.click(preview.getByText('Cancel')); expect(screen.queryByRole('dialog')).toBeNull();
+  expect(changeCommentStatus).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Copy as prompt (3)'));
+  fireEvent.click(screen.getByText('Copy to clipboard'));
   await screen.findByText(/Copied, but confirmation failed/);
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(clipboard).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Line location unavailable'));
   client.diff.mockResolvedValueOnce({
     branch: 'main', files: [], viewed: {}, comments: [comment, gone, unplaced, resolved, {

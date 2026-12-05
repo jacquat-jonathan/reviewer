@@ -235,6 +235,18 @@ export function createSession(client: SessionClient, options: SessionOptions = {
       publish({ agentBusy: false });
     }
   };
+  const promptNow = (): { ids: string[]; text: string } | null => {
+    const { data, repos, repoId, query } = state;
+    if (!repoId || !data) return null;
+    const repo = repos.find((r) => r.id === repoId);
+    return {
+      ids: commentsForPrompt(data.comments).map((c) => c.id),
+      text: buildPrompt(
+        { repoName: repo?.name ?? 'the repository', mode: query.mode, base: query.base, branch: data.branch },
+        data.comments,
+      ),
+    };
+  };
   return {
     getState: () => state,
     subscribe: (fn: () => void) => {
@@ -364,24 +376,22 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     deleteComment: (id: string) => mutate((repo, q) => client.deleteComment(repo, q, id)),
     changeStatus: (ids: string[], action: CommentStatusAction) =>
       mutate((repo, q) => client.changeCommentStatus(repo, q, ids, action)),
-    copyPrompt: async (write: (text: string) => Promise<void>) => {
-      const { data, repos, repoId, query } = state;
+    /** The prompt "Copy as prompt" would copy right now, for a preview; null before a diff is loaded. */
+    promptPreview: () => promptNow()?.text ?? null,
+    /** Resolves true once the prompt is on the clipboard, even if marking the comments as sent then fails. */
+    copyPrompt: async (write: (text: string) => Promise<void>): Promise<boolean> => {
       const gen = generation;
       const rev = revision;
-      if (!repoId || !data) return;
-      const ids = commentsForPrompt(data.comments).map((c) => c.id);
-      const repo = repos.find((r) => r.id === repoId);
-      const text = buildPrompt(
-        { repoName: repo?.name ?? 'the repository', mode: query.mode, base: query.base, branch: data.branch },
-        data.comments,
-      );
+      const prompt = promptNow();
+      if (!prompt) return false;
+      const { ids, text } = prompt;
       try {
         await write(text);
       } catch {
         if (gen === generation) publish({ error: 'Could not copy to the clipboard. Nothing was marked as sent.' });
-        return;
+        return false;
       }
-      if (gen !== generation || rev !== revision) return;
+      if (gen !== generation || rev !== revision) return true;
       const ok = await mutate((id, q) => client.changeCommentStatus(id, q, ids, 'confirmCopy'));
       if (gen === generation && rev === revision)
         publish(
@@ -389,6 +399,7 @@ export function createSession(client: SessionClient, options: SessionOptions = {
             ? { copyPending: null }
             : { copyPending: ids, error: `Copied, but confirmation failed: ${state.error ?? 'Please retry.'}` },
         );
+      return true;
     },
     confirmCopy: async (ids: string[]) => {
       const gen = generation;
