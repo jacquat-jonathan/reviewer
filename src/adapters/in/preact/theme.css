@@ -33,6 +33,10 @@ button:disabled { opacity: 0.5; cursor: default; }
 .toolbar select, .toolbar input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; }
 .toolbar .add-repo { display: inline-flex; gap: 6px; }
 .toolbar .add-repo input { width: 260px; }
+.file-filter { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.file-filter input[type='search'] { font: inherit; font-size: 14px; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+.file-filter input[type='search']:focus { outline: 2px solid var(--accent); border-color: transparent; }
+.file-filter-empty { padding: 8px 10px; font-size: 14px; color: var(--muted); }
 .file-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 14px; line-height: 1.35; }
 .file-item a { color: inherit; text-decoration: none; flex: 1; min-width: 0; }
 .file-item input[type='checkbox'] { margin-top: 3px; cursor: pointer; }

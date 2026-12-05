@@ -12,6 +12,8 @@ export type Settings = {
   wrap: boolean;
   highlight: boolean;
   collapseViewed: boolean;
+  /** Leave viewed files out of the sidebar. */
+  hideViewed: boolean;
 };
 
 export const FONT_SIZES = [12, 13, 14, 15, 16, 18, 20] as const;
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   wrap: false,
   highlight: true,
   collapseViewed: true,
+  hideViewed: false,
 };
 
 const KEY = 'reviewer.settings';
@@ -63,6 +66,7 @@ export function loadSettings(): Settings {
     wrap: bool(saved.wrap, d.wrap),
     highlight: bool(saved.highlight, d.highlight),
     collapseViewed: bool(saved.collapseViewed, d.collapseViewed),
+    hideViewed: bool(saved.hideViewed, d.hideViewed),
   };
 }
 

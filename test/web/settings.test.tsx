@@ -24,9 +24,9 @@ describe('loadSettings', () => {
     expect(loadSettings()).toMatchObject({ theme: 'dark', layout: 'split' });
   });
   it('keeps each valid value and replaces each invalid one with its default', () => {
-    localStorage.setItem('reviewer.settings', JSON.stringify({ layout: 'split', fontSize: 18, tabSize: 3, wrap: 'yes', highlight: false, collapseViewed: false }));
+    localStorage.setItem('reviewer.settings', JSON.stringify({ layout: 'split', fontSize: 18, tabSize: 3, wrap: 'yes', highlight: false, collapseViewed: false, hideViewed: true }));
     localStorage.setItem('reviewer.theme', 'purple');
-    expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, layout: 'split', fontSize: 18, highlight: false, collapseViewed: false });
+    expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, layout: 'split', fontSize: 18, highlight: false, collapseViewed: false, hideViewed: true });
   });
   it('survives corrupt or non-object JSON', () => {
     localStorage.setItem('reviewer.settings', '{oops');
@@ -95,7 +95,7 @@ describe('settings dialog', () => {
     fireEvent.click(screen.getByLabelText('Syntax highlighting'));
     fireEvent.change(screen.getByLabelText('Tab width'), { target: { value: '8' } });
     fireEvent.click(screen.getByLabelText('Collapse files marked as viewed'));
-    expect(loadSettings()).toEqual({ theme: 'dark', layout: 'split', fontSize: 18, tabSize: 8, wrap: true, highlight: false, collapseViewed: false });
+    expect(loadSettings()).toEqual({ theme: 'dark', layout: 'split', fontSize: 18, tabSize: 8, wrap: true, highlight: false, collapseViewed: false, hideViewed: false });
     expect(root.dataset).toMatchObject({ wrap: 'on', highlight: 'off' });
     fireEvent.click(screen.getByText('Reset to defaults'));
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);

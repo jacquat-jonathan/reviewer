@@ -8,7 +8,7 @@ import { PromptDialog } from './components/PromptDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { FileList } from './components/FileList';
 import { LineHint } from './components/LineHint';
-import { useSettings, type Layout } from './settings';
+import { useSettings, type Layout, type Settings } from './settings';
 import { ReviewContext, type ReviewCtx } from './review-context';
 import type { Session } from '../../../application/session';
 import { reviewViewModel } from './view-model';
@@ -17,7 +17,8 @@ import type { AgentReview } from '../../../domain/agent-review';
 const shallowEqual = (a: unknown[], b: unknown[]) =>
   a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 
-function ReviewBody({ session, showResolved, layout, collapseViewed, agent }: { session: Session; showResolved: boolean; layout: Layout; collapseViewed: boolean; agent?: AgentReview }) {
+function ReviewBody({ session, showResolved, settings, onSettings, agent }: { session: Session; showResolved: boolean; settings: Settings; onSettings: (change: Partial<Settings>) => void; agent?: AgentReview }) {
+  const { layout, collapseViewed } = settings;
   const [, render] = useState(0);
   useLayoutEffect(
     () =>
@@ -64,6 +65,8 @@ function ReviewBody({ session, showResolved, layout, collapseViewed, agent }: { 
           comments={visible}
           viewed={data?.viewed ?? {}}
           onViewed={session.setViewed}
+          hideViewed={settings.hideViewed}
+          onHideViewed={(hideViewed) => onSettings({ hideViewed })}
         />
         <main class="content">
           {textDrafts.overall && (
@@ -197,7 +200,7 @@ export function App({ session }: { session: Session }) {
         </div>
       )}
       <fieldset disabled={agentMode && (!agent || agent.closed)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <ReviewBody key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} layout={layout} collapseViewed={settings.collapseViewed} agent={agent ?? undefined} />
+        <ReviewBody key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} settings={settings} onSettings={updateSettings} agent={agent ?? undefined} />
       </fieldset>
       {preview !== null && (
         <PromptDialog text={preview} count={open.length} onCopy={copyPrompt} onClose={() => setDialog(null)} />
