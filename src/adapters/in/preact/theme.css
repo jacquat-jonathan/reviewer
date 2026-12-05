@@ -139,6 +139,8 @@ button.quiet:hover { color: var(--text); border-color: var(--border); }
 .setting-label { font-size: 15px; }
 .setting-hint { font-size: 13px; color: var(--muted); }
 .setting select { font: inherit; font-size: 14px; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; }
+.setting.stacked { flex-direction: column; align-items: stretch; gap: 6px; }
+.setting textarea { font: 14px/1.45 var(--code-font); color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; resize: vertical; }
 .setting input[type='checkbox'] { width: 18px; height: 18px; cursor: pointer; }
 
 .hljs-keyword, .hljs-built_in, .hljs-literal { color: var(--tok-keyword); }

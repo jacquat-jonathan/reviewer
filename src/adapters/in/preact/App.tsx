@@ -8,7 +8,7 @@ import { PromptDialog } from './components/PromptDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { FileList } from './components/FileList';
 import { LineHint } from './components/LineHint';
-import { useSettings, type Layout, type Settings } from './settings';
+import { promptOptions, useSettings, type Layout, type Settings } from './settings';
 import { ReviewContext, type ReviewCtx } from './review-context';
 import type { Session } from '../../../application/session';
 import { reviewViewModel } from './view-model';
@@ -131,8 +131,8 @@ export function App({ session }: { session: Session }) {
       /* unavailable */
     }
   }, [repoId, query.mode, query.base]);
-  const copyPrompt = () => session.copyPrompt((text) => navigator.clipboard.writeText(text));
-  const preview = dialog === 'prompt' ? session.promptPreview() : null;
+  const copyPrompt = () => session.copyPrompt((text) => navigator.clipboard.writeText(text), promptOptions(settings));
+  const preview = dialog === 'prompt' ? session.promptPreview(promptOptions(settings)) : null;
   const setQuery = (next: Query) => {
     if (repoId) session.activate(repoId, next);
   };
@@ -203,7 +203,7 @@ export function App({ session }: { session: Session }) {
         <ReviewBody key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} settings={settings} onSettings={updateSettings} agent={agent ?? undefined} />
       </fieldset>
       {preview !== null && (
-        <PromptDialog text={preview} count={open.length} onCopy={copyPrompt} onClose={() => setDialog(null)} />
+        <PromptDialog text={preview} count={open.length} onCopy={copyPrompt} onClose={() => setDialog(null)} onEditTemplate={() => setDialog('settings')} />
       )}
       {dialog === 'settings' && (
         <SettingsDialog settings={settings} onChange={updateSettings} onClose={() => setDialog(null)} />

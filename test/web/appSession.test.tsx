@@ -95,8 +95,14 @@ it('exposes review controls, saved comments, and retry after copy confirmation f
   fireEvent.click(screen.getByRole('button', { name: 'Done' })); expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByText('General comment')); fireEvent.click(screen.getByText('Cancel'));
   fireEvent.click(screen.getByText('Copy as prompt (3)'));
-  const preview = within(screen.getByRole('dialog'));
+  let preview = within(screen.getByRole('dialog'));
   expect(preview.getByLabelText('Prompt').textContent).toContain('Line location unavailable');
+  fireEvent.click(preview.getByText('Edit prompt settings'));
+  fireEvent.input(screen.getByLabelText('Text after the prompt'), { target: { value: 'Run the tests.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  fireEvent.click(screen.getByText('Copy as prompt (3)'));
+  preview = within(screen.getByRole('dialog'));
+  expect(preview.getByLabelText('Prompt').textContent).toMatch(/Run the tests\.\n$/);
   expect(clipboard).not.toHaveBeenCalled();
   fireEvent.click(preview.getByText('Cancel')); expect(screen.queryByRole('dialog')).toBeNull();
   expect(changeCommentStatus).not.toHaveBeenCalled();
@@ -104,6 +110,7 @@ it('exposes review controls, saved comments, and retry after copy confirmation f
   fireEvent.click(screen.getByText('Copy to clipboard'));
   await screen.findByText(/Copied, but confirmation failed/);
   expect(screen.queryByRole('dialog')).toBeNull();
+  expect(clipboard).toHaveBeenCalledWith(expect.stringContaining('Run the tests.'));
   expect(clipboard).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Line location unavailable'));
   client.diff.mockResolvedValueOnce({
     branch: 'main', files: [], viewed: {}, comments: [comment, gone, unplaced, resolved, {

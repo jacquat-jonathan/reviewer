@@ -1,7 +1,7 @@
 import type { CommentStatusAction } from '../domain/comment';
 import type { FileDiff } from '../domain/types';
 import type { AgentReview } from '../domain/agent-review';
-import { buildPrompt, commentsForPrompt } from '../domain/prompt';
+import { buildPrompt, commentsForPrompt, type PromptOptions } from '../domain/prompt';
 import type { Branches, DiffResponse, NewComment, Query, RepoInfo } from './review-model';
 import { startDraft, type Draft } from './draft';
 import type { Side } from './placement';
@@ -235,7 +235,7 @@ export function createSession(client: SessionClient, options: SessionOptions = {
       publish({ agentBusy: false });
     }
   };
-  const promptNow = (): { ids: string[]; text: string } | null => {
+  const promptNow = (options?: PromptOptions): { ids: string[]; text: string } | null => {
     const { data, repos, repoId, query } = state;
     if (!repoId || !data) return null;
     const repo = repos.find((r) => r.id === repoId);
@@ -244,6 +244,7 @@ export function createSession(client: SessionClient, options: SessionOptions = {
       text: buildPrompt(
         { repoName: repo?.name ?? 'the repository', mode: query.mode, base: query.base, branch: data.branch },
         data.comments,
+        options,
       ),
     };
   };
@@ -377,12 +378,12 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     changeStatus: (ids: string[], action: CommentStatusAction) =>
       mutate((repo, q) => client.changeCommentStatus(repo, q, ids, action)),
     /** The prompt "Copy as prompt" would copy right now, for a preview; null before a diff is loaded. */
-    promptPreview: () => promptNow()?.text ?? null,
+    promptPreview: (options?: PromptOptions) => promptNow(options)?.text ?? null,
     /** Resolves true once the prompt is on the clipboard, even if marking the comments as sent then fails. */
-    copyPrompt: async (write: (text: string) => Promise<void>): Promise<boolean> => {
+    copyPrompt: async (write: (text: string) => Promise<void>, options?: PromptOptions): Promise<boolean> => {
       const gen = generation;
       const rev = revision;
-      const prompt = promptNow();
+      const prompt = promptNow(options);
       if (!prompt) return false;
       const { ids, text } = prompt;
       try {

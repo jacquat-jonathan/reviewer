@@ -47,3 +47,12 @@ it('closes on Escape, the close button and a click outside, but not a click insi
   expect(document.activeElement).toBe(opener);
   opener.remove();
 });
+
+it('offers to edit the prompt settings when it can', () => {
+  const onEditTemplate = vi.fn();
+  const view = render(<PromptDialog text="x" count={1} onCopy={vi.fn(async () => true)} onClose={vi.fn()} />);
+  expect(screen.queryByText('Edit prompt settings')).toBeNull();
+  view.rerender(<PromptDialog text="x" count={1} onCopy={vi.fn(async () => true)} onClose={vi.fn()} onEditTemplate={onEditTemplate} />);
+  fireEvent.click(screen.getByText('Edit prompt settings'));
+  expect(onEditTemplate).toHaveBeenCalledOnce();
+});

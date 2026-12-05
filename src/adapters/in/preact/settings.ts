@@ -14,6 +14,11 @@ export type Settings = {
   collapseViewed: boolean;
   /** Leave viewed files out of the sidebar. */
   hideViewed: boolean;
+  /** Added before and after every prompt. */
+  promptBefore: string;
+  promptAfter: string;
+  /** Quote the commented code in the prompt. */
+  promptCode: boolean;
 };
 
 export const FONT_SIZES = [12, 13, 14, 15, 16, 18, 20] as const;
@@ -28,6 +33,9 @@ export const DEFAULT_SETTINGS: Settings = {
   highlight: true,
   collapseViewed: true,
   hideViewed: false,
+  promptBefore: '',
+  promptAfter: '',
+  promptCode: true,
 };
 
 const KEY = 'reviewer.settings';
@@ -46,6 +54,9 @@ const read = (key: string): string | null => {
 const oneOf = <T>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
 const bool = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
+const text = (value: unknown, fallback: string) => (typeof value === 'string' ? value : fallback);
+
+export const promptOptions = (s: Settings) => ({ before: s.promptBefore, after: s.promptAfter, includeCode: s.promptCode });
 
 /** Saved settings, each one checked on its own so a bad or missing value falls back to its default.
  *  Choices saved before the settings panel existed (theme, layout) are picked up too. */
@@ -67,6 +78,9 @@ export function loadSettings(): Settings {
     highlight: bool(saved.highlight, d.highlight),
     collapseViewed: bool(saved.collapseViewed, d.collapseViewed),
     hideViewed: bool(saved.hideViewed, d.hideViewed),
+    promptBefore: text(saved.promptBefore, d.promptBefore),
+    promptAfter: text(saved.promptAfter, d.promptAfter),
+    promptCode: bool(saved.promptCode, d.promptCode),
   };
 }
 

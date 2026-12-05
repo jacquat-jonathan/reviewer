@@ -68,6 +68,20 @@ export function SettingsDialog(props: { settings: Settings; onChange: (change: P
           {TAB_SIZES.map((n) => <option key={n} value={n}>{n} spaces</option>)}
         </select>
       </Row>
+      <h3 class="setting-group">Prompt</h3>
+      <div class="setting stacked">
+        <label class="setting-label" for="prompt-before">Text before the prompt</label>
+        <textarea id="prompt-before" rows={2} placeholder="e.g. You are working in a Kotlin Android app. Keep changes minimal."
+          value={s.promptBefore} onInput={(e) => onChange({ promptBefore: (e.target as HTMLTextAreaElement).value })} />
+      </div>
+      <div class="setting stacked">
+        <label class="setting-label" for="prompt-after">Text after the prompt</label>
+        <textarea id="prompt-after" rows={2} placeholder="e.g. Run the tests once everything is fixed."
+          value={s.promptAfter} onInput={(e) => onChange({ promptAfter: (e.target as HTMLTextAreaElement).value })} />
+      </div>
+      <Row label="Quote the commented code" hint="Off keeps prompts short: the AI tool reads the files itself.">
+        <Toggle label="Quote the commented code" checked={s.promptCode} onChange={(promptCode) => onChange({ promptCode })} />
+      </Row>
       <h3 class="setting-group">Review</h3>
       <Row label="Collapse files marked as viewed" hint="A file opens again when it changes.">
         <Toggle label="Collapse files marked as viewed" checked={s.collapseViewed} onChange={(collapseViewed) => onChange({ collapseViewed })} />

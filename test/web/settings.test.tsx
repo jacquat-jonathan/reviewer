@@ -24,9 +24,9 @@ describe('loadSettings', () => {
     expect(loadSettings()).toMatchObject({ theme: 'dark', layout: 'split' });
   });
   it('keeps each valid value and replaces each invalid one with its default', () => {
-    localStorage.setItem('reviewer.settings', JSON.stringify({ layout: 'split', fontSize: 18, tabSize: 3, wrap: 'yes', highlight: false, collapseViewed: false, hideViewed: true }));
+    localStorage.setItem('reviewer.settings', JSON.stringify({ layout: 'split', fontSize: 18, tabSize: 3, wrap: 'yes', highlight: false, collapseViewed: false, hideViewed: true, promptBefore: 'hi', promptAfter: 7 }));
     localStorage.setItem('reviewer.theme', 'purple');
-    expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, layout: 'split', fontSize: 18, highlight: false, collapseViewed: false, hideViewed: true });
+    expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, layout: 'split', fontSize: 18, highlight: false, collapseViewed: false, hideViewed: true, promptBefore: 'hi' });
   });
   it('survives corrupt or non-object JSON', () => {
     localStorage.setItem('reviewer.settings', '{oops');
@@ -95,7 +95,10 @@ describe('settings dialog', () => {
     fireEvent.click(screen.getByLabelText('Syntax highlighting'));
     fireEvent.change(screen.getByLabelText('Tab width'), { target: { value: '8' } });
     fireEvent.click(screen.getByLabelText('Collapse files marked as viewed'));
-    expect(loadSettings()).toEqual({ theme: 'dark', layout: 'split', fontSize: 18, tabSize: 8, wrap: true, highlight: false, collapseViewed: false, hideViewed: false });
+    fireEvent.input(screen.getByLabelText('Text before the prompt'), { target: { value: 'Be brief.' } });
+    fireEvent.input(screen.getByLabelText('Text after the prompt'), { target: { value: 'Run tests.' } });
+    fireEvent.click(screen.getByLabelText('Quote the commented code'));
+    expect(loadSettings()).toEqual({ theme: 'dark', layout: 'split', fontSize: 18, tabSize: 8, wrap: true, highlight: false, collapseViewed: false, hideViewed: false, promptBefore: 'Be brief.', promptAfter: 'Run tests.', promptCode: false });
     expect(root.dataset).toMatchObject({ wrap: 'on', highlight: 'off' });
     fireEvent.click(screen.getByText('Reset to defaults'));
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
@@ -110,4 +113,9 @@ describe('settings dialog', () => {
     system.set(true);
     expect(document.documentElement.dataset.theme).toBe('light');
   });
+});
+
+it('turns the settings into prompt options', async () => {
+  const { promptOptions } = await import('../../src/adapters/in/preact/settings');
+  expect(promptOptions({ ...DEFAULT_SETTINGS, promptBefore: 'b', promptAfter: 'a', promptCode: false })).toEqual({ before: 'b', after: 'a', includeCode: false });
 });

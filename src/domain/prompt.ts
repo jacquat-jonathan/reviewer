@@ -3,6 +3,16 @@ import { changesCommentStatus } from './comment';
 
 export type PromptContext = { repoName: string; mode: Mode; base?: string; branch?: string };
 
+/** The reviewer's own additions to every prompt. */
+export type PromptOptions = {
+  /** Text put before the generated prompt, such as the role or rules the AI tool should follow. */
+  before?: string;
+  /** Text put after it, such as "Run the tests once everything is fixed." */
+  after?: string;
+  /** Quote the commented code under each line comment (the default). Without it the prompt only names the lines. */
+  includeCode?: boolean;
+};
+
 function fenced(code: string[]): string {
   const longest = Math.max(0, ...code.flatMap((l) => [...l.matchAll(/`+/g)].map((m) => m[0].length)));
   const fence = '`'.repeat(Math.max(3, longest + 1));
@@ -20,13 +30,18 @@ export function commentsForPrompt(comments: Comment[]): Comment[] {
 }
 
 /** Turn the open comments into a prompt the developer pastes into an AI tool. */
-export function buildPrompt(ctx: PromptContext, comments: Comment[]): string {
+export function buildPrompt(ctx: PromptContext, comments: Comment[], options: PromptOptions = {}): string {
   const open = commentsForPrompt(comments);
   if (open.length === 0) return '';
+  const { includeCode = true } = options;
+  const before = options.before?.trim();
+  const after = options.after?.trim();
 
-  const parts: string[] = [
+  const parts: string[] = [];
+  if (before) parts.push(before);
+  parts.push(
     `Please address the following review comments on the ${describeMode(ctx)} in ${ctx.repoName}.`,
-  ];
+  );
 
   const overall = open.filter((c) => c.scope === 'overall');
   if (overall.length) parts.push(['## General', ...overall.map((c) => `- ${c.text}`)].join('\n'));
@@ -47,11 +62,13 @@ export function buildPrompt(ctx: PromptContext, comments: Comment[]): string {
       const a = c.anchor!;
       const range = a.startLine === a.endLine ? `Line ${a.startLine}` : `Lines ${a.startLine}-${a.endLine}`;
       const note = c.outdated
-        ? 'Outdated: the code below may have moved or changed since this comment was written.\n'
+        ? `Outdated: the code${includeCode ? ' below' : ''} may have moved or changed since this comment was written.\n`
         : '';
-      return `${range} (${a.side}):\n${note}${fenced(a.code)}\nComment: ${c.text}`;
+      const code = includeCode ? `${fenced(a.code)}\n` : '';
+      return `${range} (${a.side}):\n${note}${code}Comment: ${c.text}`;
     });
     parts.push([`## ${path}`, ...blocks].join('\n\n'));
   }
+  if (after) parts.push(after);
   return parts.join('\n\n') + '\n';
 }
