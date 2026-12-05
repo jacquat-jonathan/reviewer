@@ -59,4 +59,23 @@ describe('buildPrompt', () => {
     const p = buildPrompt(ctx, [line('1', 't', ['val s = ```'])]);
     expect(p).toContain('````\nval s = ```\n````');
   });
+
+  it('wraps the prompt in the reviewer\'s own text, trimmed, and leaves empty text out', () => {
+    const p = buildPrompt(ctx, [overall('x')], { before: '  You are careful.\n', after: 'Run the tests.  ' });
+    expect(p.startsWith('You are careful.\n\nPlease address')).toBe(true);
+    expect(p.endsWith('- x\n\nRun the tests.\n')).toBe(true);
+    expect(buildPrompt(ctx, [overall('x')], { before: '   ', after: '' })).toBe(buildPrompt(ctx, [overall('x')]));
+  });
+
+  it('can name the lines without quoting the code', () => {
+    const p = buildPrompt(ctx, [line('1', 'handle discounts', ['a', 'b']), { ...line('2', 'moved', ['c']), outdated: true }], { includeCode: false });
+    expect(p).toContain('Lines 40-41 (new):\nComment: handle discounts');
+    expect(p).toContain('Line 40 (new):\nOutdated: the code may have moved or changed since this comment was written.\nComment: moved');
+    expect(p).not.toContain('```');
+    expect(buildPrompt(ctx, [line('1', 'x')], { includeCode: true })).toContain('```\nval x = 1\n```');
+  });
+
+  it('adds nothing when there are no open comments, whatever the reviewer\'s text', () => {
+    expect(buildPrompt(ctx, [], { before: 'b', after: 'a' })).toBe('');
+  });
 });

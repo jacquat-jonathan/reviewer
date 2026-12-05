@@ -1,7 +1,7 @@
 import type { CommentStatusAction } from '../domain/comment';
 import type { FileDiff } from '../domain/types';
 import type { AgentReview } from '../domain/agent-review';
-import { buildPrompt, commentsForPrompt } from '../domain/prompt';
+import { buildPrompt, commentsForPrompt, type PromptOptions } from '../domain/prompt';
 import type { Branches, DiffResponse, NewComment, Query, RepoInfo } from './review-model';
 import { startDraft, type Draft } from './draft';
 import type { Side } from './placement';
@@ -235,6 +235,19 @@ export function createSession(client: SessionClient, options: SessionOptions = {
       publish({ agentBusy: false });
     }
   };
+  const promptNow = (options?: PromptOptions): { ids: string[]; text: string } | null => {
+    const { data, repos, repoId, query } = state;
+    if (!repoId || !data) return null;
+    const repo = repos.find((r) => r.id === repoId);
+    return {
+      ids: commentsForPrompt(data.comments).map((c) => c.id),
+      text: buildPrompt(
+        { repoName: repo?.name ?? 'the repository', mode: query.mode, base: query.base, branch: data.branch },
+        data.comments,
+        options,
+      ),
+    };
+  };
   return {
     getState: () => state,
     subscribe: (fn: () => void) => {
@@ -364,24 +377,22 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     deleteComment: (id: string) => mutate((repo, q) => client.deleteComment(repo, q, id)),
     changeStatus: (ids: string[], action: CommentStatusAction) =>
       mutate((repo, q) => client.changeCommentStatus(repo, q, ids, action)),
-    copyPrompt: async (write: (text: string) => Promise<void>) => {
-      const { data, repos, repoId, query } = state;
+    /** The prompt "Copy as prompt" would copy right now, for a preview; null before a diff is loaded. */
+    promptPreview: (options?: PromptOptions) => promptNow(options)?.text ?? null,
+    /** Resolves true once the prompt is on the clipboard, even if marking the comments as sent then fails. */
+    copyPrompt: async (write: (text: string) => Promise<void>, options?: PromptOptions): Promise<boolean> => {
       const gen = generation;
       const rev = revision;
-      if (!repoId || !data) return;
-      const ids = commentsForPrompt(data.comments).map((c) => c.id);
-      const repo = repos.find((r) => r.id === repoId);
-      const text = buildPrompt(
-        { repoName: repo?.name ?? 'the repository', mode: query.mode, base: query.base, branch: data.branch },
-        data.comments,
-      );
+      const prompt = promptNow(options);
+      if (!prompt) return false;
+      const { ids, text } = prompt;
       try {
         await write(text);
       } catch {
         if (gen === generation) publish({ error: 'Could not copy to the clipboard. Nothing was marked as sent.' });
-        return;
+        return false;
       }
-      if (gen !== generation || rev !== revision) return;
+      if (gen !== generation || rev !== revision) return true;
       const ok = await mutate((id, q) => client.changeCommentStatus(id, q, ids, 'confirmCopy'));
       if (gen === generation && rev === revision)
         publish(
@@ -389,6 +400,7 @@ export function createSession(client: SessionClient, options: SessionOptions = {
             ? { copyPending: null }
             : { copyPending: ids, error: `Copied, but confirmation failed: ${state.error ?? 'Please retry.'}` },
         );
+      return true;
     },
     confirmCopy: async (ids: string[]) => {
       const gen = generation;

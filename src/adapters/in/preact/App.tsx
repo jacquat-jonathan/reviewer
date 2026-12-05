@@ -3,40 +3,25 @@ import type { Query } from '../../../application/review-model';
 import { CommentBox } from './components/CommentBox';
 import { Toolbar } from './components/Toolbar';
 import { CommentThread } from './components/CommentThread';
-import { DiffView, type Layout } from './components/DiffView';
+import { DiffView } from './components/DiffView';
+import { PromptDialog } from './components/PromptDialog';
+import { SettingsDialog } from './components/SettingsDialog';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
+import { buildCommands, keyLabel, paletteItems, useShortcuts } from './commands';
+import { CommandPalette } from './components/CommandPalette';
 import { FileList } from './components/FileList';
 import { LineHint } from './components/LineHint';
-import { useTheme } from './useTheme';
+import { promptOptions, useSettings, type Layout, type Settings } from './settings';
 import { ReviewContext, type ReviewCtx } from './review-context';
 import type { Session } from '../../../application/session';
 import { reviewViewModel } from './view-model';
 import type { AgentReview } from '../../../domain/agent-review';
 
-function useLayout(): [Layout, (l: Layout) => void] {
-  const [layout, setLayout] = useState<Layout>(() => {
-    try {
-      return localStorage.getItem('reviewer.layout') === 'split' ? 'split' : 'unified';
-    } catch {
-      return 'unified';
-    }
-  });
-  return [
-    layout,
-    (l) => {
-      setLayout(l);
-      try {
-        localStorage.setItem('reviewer.layout', l);
-      } catch {
-        /* not remembered */
-      }
-    },
-  ];
-}
-
 const shallowEqual = (a: unknown[], b: unknown[]) =>
   a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 
-function ReviewBody({ session, showResolved, layout, agent }: { session: Session; showResolved: boolean; layout: Layout; agent?: AgentReview }) {
+function ReviewBody({ session, showResolved, settings, onSettings, agent }: { session: Session; showResolved: boolean; settings: Settings; onSettings: (change: Partial<Settings>) => void; agent?: AgentReview }) {
+  const { layout, collapseViewed } = settings;
   const [, render] = useState(0);
   useLayoutEffect(
     () =>
@@ -83,6 +68,8 @@ function ReviewBody({ session, showResolved, layout, agent }: { session: Session
           comments={visible}
           viewed={data?.viewed ?? {}}
           onViewed={session.setViewed}
+          hideViewed={settings.hideViewed}
+          onHideViewed={(hideViewed) => onSettings({ hideViewed })}
         />
         <main class="content">
           {textDrafts.overall && (
@@ -97,7 +84,11 @@ function ReviewBody({ session, showResolved, layout, agent }: { session: Session
             />
           )}
           {overall.length > 0 && <CommentThread comments={overall} />}
-          {data ? <DiffView files={data.files} layout={layout} /> : !error && <div class="empty">Loading…</div>}
+          {data ? (
+            <DiffView files={data.files} layout={layout} viewedState={{ viewed: data.viewed, onViewed: session.setViewed, collapseViewed }} />
+          ) : (
+            !error && <div class="empty">Loading…</div>
+          )}
           {gone.length > 0 && (
             <section class="file">
               <header class="file-head">
@@ -116,8 +107,10 @@ function ReviewBody({ session, showResolved, layout, agent }: { session: Session
 
 export function App({ session }: { session: Session }) {
   const [, render] = useState(0);
-  const [theme, toggleTheme] = useTheme();
-  const [layout, setLayout] = useLayout();
+  const [settings, updateSettings] = useSettings();
+  const { layout } = settings;
+  const setLayout = (l: Layout) => updateSettings({ layout: l });
+  const [dialog, setDialog] = useState<'prompt' | 'settings' | 'shortcuts' | 'palette' | null>(null);
   const [showResolved, setShowResolved] = useState(false);
   useEffect(() => {
     const off = session.subscribeSelector(
@@ -141,10 +134,26 @@ export function App({ session }: { session: Session }) {
       /* unavailable */
     }
   }, [repoId, query.mode, query.base]);
-  const copyPrompt = () => session.copyPrompt((text) => navigator.clipboard.writeText(text));
+  const copyPrompt = () => session.copyPrompt((text) => navigator.clipboard.writeText(text), promptOptions(settings));
+  const preview = dialog === 'prompt' ? session.promptPreview(promptOptions(settings)) : null;
   const setQuery = (next: Query) => {
     if (repoId) session.activate(repoId, next);
   };
+  const commands = buildCommands({
+    files: data?.files ?? [],
+    viewed: data?.viewed ?? {},
+    setViewed: session.setViewed,
+    canComment: !!data && !agent?.closed,
+    openGeneralComment: () => session.openTextDraft('overall'),
+    openPrompt: agentMode ? null : () => setDialog('prompt'),
+    openCount: open.length,
+    openSettings: () => setDialog('settings'),
+    openShortcuts: () => setDialog('shortcuts'),
+    openPalette: () => setDialog('palette'),
+    toggleLayout: () => setLayout(layout === 'split' ? 'unified' : 'split'),
+    refresh: () => void session.refresh(),
+  });
+  useShortcuts(commands);
   if (bindingMissing) return <div class="banner">This review link is missing its reviewer token. Open the original link to resume.</div>;
   return (
     <div class="app">
@@ -176,7 +185,8 @@ export function App({ session }: { session: Session }) {
             Split
           </button>
         </div>
-        <button onClick={toggleTheme}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
+        <button onClick={() => setDialog('settings')} title="Theme, font size, diff display…">Settings</button>
+        <button class="quiet" onClick={() => setDialog('palette')} title="Command palette">{keyLabel(commands.find((c) => c.id === 'palette')!)}</button>
         {agentMode ? (
           <>
             <button class="primary" disabled={!agent || agent.closed || !!agent.activeBatchId || agentBusy || open.length === 0} onClick={() => void session.sendToAgent()}>
@@ -184,7 +194,7 @@ export function App({ session }: { session: Session }) {
             </button>
             <button disabled={!agent || agent.closed || agentBusy} onClick={() => void session.closeAgentReview()}>Close review</button>
           </>
-        ) : <button class="primary" disabled={open.length === 0} onClick={copyPrompt}>Copy as prompt ({open.length})</button>}
+        ) : <button class="primary" disabled={open.length === 0} onClick={() => setDialog('prompt')}>Copy as prompt ({open.length})</button>}
       </header>
       {agentMode ? <div class="toolbar">Agent review {agent?.closed ? '· closed' : agent?.activeBatchId ? '· waiting for agent' : '· ready for feedback'} <button onClick={() => void session.refresh()}>Refresh</button></div> : (
       <Toolbar
@@ -209,8 +219,21 @@ export function App({ session }: { session: Session }) {
         </div>
       )}
       <fieldset disabled={agentMode && (!agent || agent.closed)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <ReviewBody key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} layout={layout} agent={agent ?? undefined} />
+        <ReviewBody key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} settings={settings} onSettings={updateSettings} agent={agent ?? undefined} />
       </fieldset>
+      {preview !== null && (
+        <PromptDialog text={preview} count={open.length} onCopy={copyPrompt} onClose={() => setDialog(null)} onEditTemplate={() => setDialog('settings')} />
+      )}
+      {dialog === 'palette' && (
+        <CommandPalette
+          items={paletteItems(commands, data?.files ?? [], agentMode ? null : { list: repos, current: repoId, switchTo: (id) => session.activate(id, query) })}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'shortcuts' && <ShortcutsDialog commands={commands} onClose={() => setDialog(null)} />}
+      {dialog === 'settings' && (
+        <SettingsDialog settings={settings} onChange={updateSettings} onClose={() => setDialog(null)} />
+      )}
     </div>
   );
 }
