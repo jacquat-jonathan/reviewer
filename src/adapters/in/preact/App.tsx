@@ -6,6 +6,8 @@ import { CommentThread } from './components/CommentThread';
 import { DiffView } from './components/DiffView';
 import { PromptDialog } from './components/PromptDialog';
 import { SettingsDialog } from './components/SettingsDialog';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
+import { buildCommands, useShortcuts } from './commands';
 import { FileList } from './components/FileList';
 import { LineHint } from './components/LineHint';
 import { promptOptions, useSettings, type Layout, type Settings } from './settings';
@@ -107,7 +109,7 @@ export function App({ session }: { session: Session }) {
   const [settings, updateSettings] = useSettings();
   const { layout } = settings;
   const setLayout = (l: Layout) => updateSettings({ layout: l });
-  const [dialog, setDialog] = useState<'prompt' | 'settings' | null>(null);
+  const [dialog, setDialog] = useState<'prompt' | 'settings' | 'shortcuts' | null>(null);
   const [showResolved, setShowResolved] = useState(false);
   useEffect(() => {
     const off = session.subscribeSelector(
@@ -136,6 +138,20 @@ export function App({ session }: { session: Session }) {
   const setQuery = (next: Query) => {
     if (repoId) session.activate(repoId, next);
   };
+  const commands = buildCommands({
+    files: data?.files ?? [],
+    viewed: data?.viewed ?? {},
+    setViewed: session.setViewed,
+    canComment: !!data && !agent?.closed,
+    openGeneralComment: () => session.openTextDraft('overall'),
+    openPrompt: agentMode ? null : () => setDialog('prompt'),
+    openCount: open.length,
+    openSettings: () => setDialog('settings'),
+    openShortcuts: () => setDialog('shortcuts'),
+    toggleLayout: () => setLayout(layout === 'split' ? 'unified' : 'split'),
+    refresh: () => void session.refresh(),
+  });
+  useShortcuts(commands);
   if (bindingMissing) return <div class="banner">This review link is missing its reviewer token. Open the original link to resume.</div>;
   return (
     <div class="app">
@@ -205,6 +221,7 @@ export function App({ session }: { session: Session }) {
       {preview !== null && (
         <PromptDialog text={preview} count={open.length} onCopy={copyPrompt} onClose={() => setDialog(null)} onEditTemplate={() => setDialog('settings')} />
       )}
+      {dialog === 'shortcuts' && <ShortcutsDialog commands={commands} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && (
         <SettingsDialog settings={settings} onChange={updateSettings} onClose={() => setDialog(null)} />
       )}

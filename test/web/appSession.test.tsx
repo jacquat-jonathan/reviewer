@@ -89,7 +89,16 @@ it('exposes review controls, saved comments, and retry after copy confirmation f
   expect(screen.queryByText('Done')).toBeNull();
   fireEvent.click(screen.getByLabelText('Show resolved')); expect(screen.getByText('Done')).toBeTruthy();
   fireEvent.click(screen.getByText('Unified')); fireEvent.click(screen.getByText('Split'));
-  fireEvent.click(screen.getByText('Settings'));
+  fireEvent.keyDown(document, { key: '?' });
+  expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.keyDown(document, { key: 'l' }); expect(screen.getByText('Unified').className).toBe('on');
+  fireEvent.keyDown(document, { key: 'l' }); expect(screen.getByText('Split').className).toBe('on');
+  fireEvent.keyDown(document, { key: 'c' }); fireEvent.click(screen.getByText('Cancel'));
+  fireEvent.keyDown(document, { key: 'r' });
+  fireEvent.keyDown(document, { key: 'y' }); fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.keyDown(document, { key: ',' });
+  expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
   fireEvent.click(within(screen.getByRole('group', { name: 'Theme' })).getByText('Dark'));
   expect(document.documentElement.dataset.theme).toBe('dark');
   fireEvent.click(screen.getByRole('button', { name: 'Done' })); expect(screen.queryByRole('dialog')).toBeNull();

@@ -68,6 +68,11 @@
     "src/adapters/in/preact/components/SettingsDialog.tsx",
     "src/adapters/in/preact/components/PromptDialog.tsx"
   ],
+  "keyboard": [
+    "src/adapters/in/preact/commands.ts",
+    "src/adapters/in/preact/navigation.ts",
+    "src/adapters/in/preact/components/ShortcutsDialog.tsx"
+  ],
   "httpContract": ["src/contracts/review-value.ts", "src/contracts/http/review-response.ts"],
   "sharedTypes": ["src/domain/types.ts", "src/contracts/http/review-contract.ts", "src/application/review-client.ts", "src/application/review-model.ts", "src/application/review-launch.ts"]
 }

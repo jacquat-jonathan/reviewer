@@ -120,6 +120,13 @@ button.quiet:hover { color: var(--text); border-color: var(--border); }
 :root[data-wrap='on'] .row .code { white-space: pre-wrap; word-break: break-word; }
 :root[data-highlight='off'] .diff [class*='hljs-'] { color: inherit; font-style: inherit; }
 
+/* Keyboard shortcuts */
+kbd { display: inline-block; min-width: 22px; padding: 1px 6px; font: 600 13px/1.5 var(--code-font); text-align: center; background: var(--panel); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; }
+.shortcuts { margin: 0; }
+.shortcut { display: flex; align-items: center; gap: 12px; padding: 5px 0; }
+.shortcut dt { width: 40px; }
+.shortcut dd { margin: 0; }
+
 /* Dialogs */
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgb(0 0 0 / 0.45); }
 .modal { width: min(560px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 48px rgb(0 0 0 / 0.3); }

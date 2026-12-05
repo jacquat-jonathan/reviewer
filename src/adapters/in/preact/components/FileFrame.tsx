@@ -48,7 +48,7 @@ export function FileFrame(props: { file: FileDiff; index: number; placement: Pla
         <span class="plus">+{file.added}</span>
         <span class="minus">−{file.removed}</span>
         <button class="quiet" onClick={() => ctx.openTextDraft(draftKey)}>Comment on whole file</button>
-        {file.hunks.length > 0 && <button onClick={() => setOpen(!open)}>{open ? 'Hide diff' : 'Show diff'}</button>}
+        {file.hunks.length > 0 && <button class="toggle-diff" onClick={() => setOpen(!open)}>{open ? 'Hide diff' : 'Show diff'}</button>}
         {viewedState && (
           <label class="viewed-toggle">
             <input type="checkbox" checked={viewed} onChange={(e) => viewedState.onViewed(file, (e.target as HTMLInputElement).checked)} />
