@@ -9,6 +9,7 @@ import { CommentBox } from './CommentBox';
 import { CommentThread } from './CommentThread';
 import { FileFrame, RANGE_HINT } from './FileFrame';
 import { LineAction } from './LineAction';
+import type { ViewedProps } from './DiffView';
 
 function Half({ file, line, side }: { file: FileDiff; line?: Line; side: Side }) {
   const ctx = useReview();
@@ -61,11 +62,11 @@ function SplitTable({ file, placement }: { file: FileDiff; placement: Placement 
   );
 }
 
-export function SplitFile({ file, index }: { file: FileDiff; index: number }) {
+export function SplitFile({ file, index, viewedState }: { file: FileDiff; index: number; viewedState?: ViewedProps }) {
   const ctx = useReview();
   const placement = placeComments(file, ctx.comments);
   return (
-    <FileFrame file={file} index={index} placement={placement}>
+    <FileFrame file={file} index={index} placement={placement} viewedState={viewedState}>
       <SplitTable file={file} placement={placement} />
     </FileFrame>
   );

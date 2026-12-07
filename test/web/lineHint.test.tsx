@@ -10,5 +10,6 @@ describe('LineHint', () => {
     render(<LineHint />);
     expect(screen.getByText(/Hover a line and click \+ to comment/)).toBeTruthy();
     expect(screen.getByText(/Shift-click another line to select a range/)).toBeTruthy();
+    expect(screen.getByText(/for keyboard shortcuts/).querySelector("kbd")?.textContent).toBe("?");
   });
 });

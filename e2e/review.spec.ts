@@ -83,6 +83,10 @@ test('line comment keeps its anchor through editing and the comment lifecycle', 
   const afterEdit = await readStoredReview(environment.data);
   expect(afterEdit.comments).toEqual([{ ...original.comments[0], text: 'Edited comment' }]);
   await page.getByRole('button', { name: 'Copy as prompt (1)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Prompt preview' });
+  await expect(dialog.getByLabel('Prompt')).toContainText('Edited comment');
+  await dialog.getByRole('button', { name: 'Copy to clipboard' }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(edited).toContainText('sent');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain('Edited comment');
