@@ -7,7 +7,7 @@ import type { FileDiff } from '../../src/domain/types';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); document.body.innerHTML = ''; });
 
-const item = (label: string, run = vi.fn()): PaletteItem => ({ id: label, label, run });
+const item = (label: string, run: () => void = vi.fn()): PaletteItem => ({ id: label, label, run });
 
 describe('fuzzy matching', () => {
   it('needs the letters in order and prefers runs and word starts', () => {
