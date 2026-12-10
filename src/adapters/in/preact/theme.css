@@ -3,6 +3,7 @@
   --accent: #0969da; --add-bg: #e6ffec; --add-gutter: #ccffd8; --del-bg: #ffebe9; --del-gutter: #ffd7d5;
   --selected-bg: #fff3b0; --hunk-bg: #ddf4ff; --comment-bg: #fff8e5; --comment-border: #d4a72c;
   --tok-keyword: #cf222e; --tok-string: #0a3069; --tok-comment: #6e7781; --tok-number: #0550ae; --tok-title: #8250df;
+  --tok-variable: #953800; --tok-tag: #116329; --tok-punct: #57606a;
   --code-font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --code-size: 15px; --tab-size: 4; /* set from the settings */
   --topbar-h: 64px; /* sticky bars below stick at this offset; the comment box scroll margin uses it too */
@@ -12,6 +13,7 @@
   --accent: #58a6ff; --add-bg: #12261e; --add-gutter: #1b4332; --del-bg: #2d1517; --del-gutter: #4c1d21;
   --selected-bg: #3d3300; --hunk-bg: #121d2f; --comment-bg: #2a2410; --comment-border: #9e6a03;
   --tok-keyword: #ff7b72; --tok-string: #a5d6ff; --tok-comment: #8b949e; --tok-number: #79c0ff; --tok-title: #d2a8ff;
+  --tok-variable: #ffa657; --tok-tag: #7ee787; --tok-punct: #9da7b3;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
@@ -162,10 +164,17 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; font: 600 13px/1
 .setting textarea { font: 14px/1.45 var(--code-font); color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; resize: vertical; }
 .setting input[type='checkbox'] { width: 18px; height: 18px; cursor: pointer; }
 
-.hljs-keyword, .hljs-built_in, .hljs-literal { color: var(--tok-keyword); }
-.hljs-string, .hljs-regexp { color: var(--tok-string); }
-.hljs-comment { color: var(--tok-comment); font-style: italic; }
-.hljs-number, .hljs-attr { color: var(--tok-number); }
-.hljs-title, .hljs-type, .hljs-class { color: var(--tok-title); }
+/* Code tokens: the GitHub palette, in both themes. Wrapper scopes keep the text colour. */
+.hljs-keyword, .hljs-doctag { color: var(--tok-keyword); }
+.hljs-string, .hljs-regexp, .hljs-char { color: var(--tok-string); }
+.hljs-comment, .hljs-quote { color: var(--tok-comment); font-style: italic; }
+.hljs-number, .hljs-literal, .hljs-built_in, .hljs-attr, .hljs-attribute, .hljs-property, .hljs-symbol, .hljs-meta, .hljs-selector-attr, .hljs-selector-pseudo { color: var(--tok-number); }
+.hljs-title, .hljs-type, .hljs-class, .hljs-section, .hljs-selector-class, .hljs-selector-id { color: var(--tok-title); }
+.hljs-variable, .hljs-params, .hljs-template-variable, .hljs-bullet { color: var(--tok-variable); }
+.hljs-name, .hljs-selector-tag { color: var(--tok-tag); }
+.hljs-tag, .hljs-punctuation, .hljs-operator { color: var(--tok-punct); }
+.hljs-function, .hljs-subst { color: inherit; }
+.hljs-meta .hljs-keyword { color: var(--tok-number); }
+.hljs-emphasis { font-style: italic; } .hljs-strong { font-weight: 700; }
 
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .sidebar { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--border); } }
