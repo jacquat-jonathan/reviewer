@@ -11,6 +11,12 @@ export function PromptDialog(props: { text: string; count: number; onCopy: () =>
     if (ok) props.onClose();
   };
   const lines = props.text.split('\n').length;
+  if (props.count === 0)
+    return (
+      <Modal title="Prompt preview" onClose={props.onClose} footer={<><span class="spacer" /><button data-autofocus onClick={props.onClose}>Close</button></>}>
+        <p class="help-text">No open comments yet. Hover a line and click + to add one; the open comments become the prompt you copy here.</p>
+      </Modal>
+    );
   return (
     <Modal
       title="Prompt preview"

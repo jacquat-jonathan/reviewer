@@ -43,7 +43,7 @@ it('shows an error for a failed send, allows retry, and renders closed reviews r
   api.inspect.mockResolvedValue({ ...agent, closed: true });
   fireEvent.click(screen.getByText('Close review'));
   await screen.findByText(/Agent review.*closed/);
-  expect((screen.getByText('General comment') as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'General comment' }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByText('Close review') as HTMLButtonElement).disabled).toBe(true);
 });
 it('requests the original capability when a reviewer link has no token', () => {

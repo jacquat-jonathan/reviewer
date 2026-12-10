@@ -56,3 +56,15 @@ it('offers to edit the prompt settings when it can', () => {
   fireEvent.click(screen.getByText('Edit prompt settings'));
   expect(onEditTemplate).toHaveBeenCalledOnce();
 });
+
+it('explains how to add comments instead of offering to copy an empty prompt', () => {
+  const onClose = vi.fn(); const onCopy = vi.fn(async () => true);
+  render(<PromptDialog text="" count={0} onCopy={onCopy} onClose={onClose} />);
+  expect(screen.getByRole('dialog', { name: 'Prompt preview' }).textContent).toContain('No open comments yet');
+  expect(screen.queryByText('Copy to clipboard')).toBeNull();
+  const close = screen.getAllByRole('button', { name: 'Close' }).at(-1)!;
+  expect(document.activeElement).toBe(close);
+  fireEvent.click(close);
+  expect(onClose).toHaveBeenCalled();
+  expect(onCopy).not.toHaveBeenCalled();
+});

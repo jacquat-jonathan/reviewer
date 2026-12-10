@@ -153,7 +153,8 @@ describe('useShortcuts', () => {
 it('lists every command that has a key, by group', () => {
   render(<ShortcutsDialog commands={buildCommands(deps())} onClose={vi.fn()} />);
   expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();
-  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Navigate', 'Review', 'View']);
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Commenting', 'Navigate', 'Review', 'View']);
+  expect(screen.getByText(/Hover a line and click \+ to comment/).textContent).toContain('Shift-click another line to select a range');
   expect(document.querySelectorAll('kbd')).toHaveLength(14);
   expect(screen.getByText('Next file').previousElementSibling?.textContent).toBe('j');
 });

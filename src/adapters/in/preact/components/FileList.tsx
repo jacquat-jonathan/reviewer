@@ -18,6 +18,8 @@ export function FileList(props: {
   onViewed: (file: FileDiff, viewed: boolean) => void;
   hideViewed?: boolean;
   onHideViewed?: (hide: boolean) => void;
+  showResolved?: boolean;
+  onShowResolved?: (show: boolean) => void;
 }) {
   const { files, comments, viewed, hideViewed = false } = props;
   const [filter, setFilter] = useState('');
@@ -47,6 +49,12 @@ export function FileList(props: {
           <label class="check">
             <input type="checkbox" checked={hideViewed} onChange={(e) => props.onHideViewed!((e.target as HTMLInputElement).checked)} />
             Hide viewed
+          </label>
+        )}
+        {props.onShowResolved && (
+          <label class="check">
+            <input type="checkbox" checked={!!props.showResolved} onChange={(e) => props.onShowResolved!((e.target as HTMLInputElement).checked)} />
+            Show resolved
           </label>
         )}
       </div>

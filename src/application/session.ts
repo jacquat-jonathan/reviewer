@@ -301,17 +301,20 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     refresh: load,
     sendToAgent: () => agentAction(() => options.agent!.send(commentsForPrompt(state.data?.comments ?? []).map((comment) => comment.id))),
     closeAgentReview: () => agentAction(() => options.agent!.close()),
-    addRepo: async (path: string) => {
-      if (disposed) return;
+    /** Resolves true when the repository was added, false when it failed (the error is shown). */
+    addRepo: async (path: string): Promise<boolean> => {
+      if (disposed) return false;
       try {
         const { id } = await client.addRepo(path);
-        if (disposed) return;
+        if (disposed) return false;
         const repos = await client.repos();
-        if (disposed) return;
+        if (disposed) return false;
         publish({ repos });
         activate(id, state.query);
+        return true;
       } catch (e) {
         publish({ error: message(e) });
+        return false;
       }
     },
     beginDraft: (file: FileDiff, side: Side, line: number, extend: boolean) => {
