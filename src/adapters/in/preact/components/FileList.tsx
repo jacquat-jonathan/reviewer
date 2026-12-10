@@ -64,6 +64,8 @@ export function FileList(props: {
   onHideViewed?: (hide: boolean) => void;
   showResolved?: boolean;
   onShowResolved?: (show: boolean) => void;
+  /** A closed review: files can no longer be marked as viewed. */
+  locked?: boolean;
 }) {
   const { files, comments, viewed, hideViewed = false } = props;
   const [filter, setFilter] = useState('');
@@ -122,6 +124,7 @@ export function FileList(props: {
                 <input
                   type="checkbox"
                   checked={isViewed}
+                  disabled={props.locked}
                   title="Mark as viewed"
                   onChange={(e) => props.onViewed(f, (e.target as HTMLInputElement).checked)}
                 />

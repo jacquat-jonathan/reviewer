@@ -65,7 +65,7 @@ test('line comment keeps its anchor through editing and the comment lifecycle', 
   await page.locator('textarea').fill('Original comment');
   await page.getByRole('button', { name: 'Add comment' }).click();
   const comment = page.locator('.comment').filter({ hasText: 'Original comment' });
-  await expect(comment).toContainText('line 2');
+  await expect(comment).toContainText('Line 2');
   const original = await readStoredReview(environment.data);
   expect(original.comments).toEqual([expect.objectContaining({
     text: 'Original comment',
@@ -78,7 +78,7 @@ test('line comment keeps its anchor through editing and the comment lifecycle', 
   await expect(page.getByText('Edited comment', { exact: true })).toBeVisible();
   await page.reload();
   const edited = page.locator('.comment').filter({ hasText: 'Edited comment' });
-  await expect(edited.locator('.where')).toHaveText('line 2');
+  await expect(edited.locator('.where')).toHaveText('Line 2');
   await expect(edited.locator('.warn')).toHaveCount(0);
   const afterEdit = await readStoredReview(environment.data);
   expect(afterEdit.comments).toEqual([{ ...original.comments[0], text: 'Edited comment' }]);
@@ -120,5 +120,5 @@ test('a Git change refreshes the diff while preserving the draft', async ({ page
   await expect(page.getByText('new line from Git', { exact: true })).toBeVisible();
   await expect(draft).toHaveValue('Draft survives refresh');
   await page.getByRole('button', { name: 'Add comment' }).click();
-  await expect(page.locator('.comment').filter({ hasText: 'Draft survives refresh' }).locator('.where')).toHaveText('line 2');
+  await expect(page.locator('.comment').filter({ hasText: 'Draft survives refresh' }).locator('.where')).toHaveText('Line 2');
 });

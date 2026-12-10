@@ -20,7 +20,7 @@ import type { AgentReview } from '../../../domain/agent-review';
 const shallowEqual = (a: unknown[], b: unknown[]) =>
   a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 
-function ReviewBody({ session, showResolved, onShowResolved, settings, onSettings, agent }: { session: Session; showResolved: boolean; onShowResolved: (show: boolean) => void; settings: Settings; onSettings: (change: Partial<Settings>) => void; agent?: AgentReview }) {
+function ReviewBody({ session, locked, showResolved, onShowResolved, settings, onSettings, agent }: { session: Session; locked: boolean; showResolved: boolean; onShowResolved: (show: boolean) => void; settings: Settings; onSettings: (change: Partial<Settings>) => void; agent?: AgentReview }) {
   const { layout, collapseViewed } = settings;
   const [, render] = useState(0);
   useLayoutEffect(
@@ -73,7 +73,10 @@ function ReviewBody({ session, showResolved, onShowResolved, settings, onSetting
           onHideViewed={(hideViewed) => onSettings({ hideViewed })}
           showResolved={showResolved}
           onShowResolved={onShowResolved}
+          locked={locked}
         />
+        {/* A closed review is read-only; its filters in the sidebar keep working. */}
+        <fieldset class="content-lock" disabled={locked}>
         <main class="content">
           {textDrafts.overall && (
             <CommentBox
@@ -103,6 +106,7 @@ function ReviewBody({ session, showResolved, onShowResolved, settings, onSetting
             </section>
           )}
         </main>
+        </fieldset>
       </div>
     </ReviewContext.Provider>
   );
@@ -181,7 +185,7 @@ export function App({ session }: { session: Session }) {
           />
         )}
         <span class="spacer" />
-        <button class="search-field" title="Command palette" onClick={() => setDialog('palette')}>
+        <button class="search-field" aria-label="Search files and commands" title="Command palette" onClick={() => setDialog('palette')}>
           <Icon name="search" />
           <span class="search-label">Search…</span>
           <kbd>{keyLabel(commands.find((c) => c.id === 'palette')!)}</kbd>
@@ -225,9 +229,7 @@ export function App({ session }: { session: Session }) {
           )}
         </div>
       )}
-      <fieldset disabled={agentMode && (!agent || agent.closed)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <ReviewBody key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} onShowResolved={setShowResolved} settings={settings} onSettings={updateSettings} agent={agent ?? undefined} />
-      </fieldset>
+      <ReviewBody locked={agentMode && (!agent || agent.closed)} key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} onShowResolved={setShowResolved} settings={settings} onSettings={updateSettings} agent={agent ?? undefined} />
       {preview !== null && (
         <PromptDialog text={preview} count={open.length} onCopy={copyPrompt} onClose={() => setDialog(null)} onEditTemplate={() => setDialog('settings')} />
       )}
