@@ -6,22 +6,40 @@ import json from 'highlight.js/lib/languages/json';
 import yaml from 'highlight.js/lib/languages/yaml';
 import markdown from 'highlight.js/lib/languages/markdown';
 import groovy from 'highlight.js/lib/languages/groovy';
+import typescript from 'highlight.js/lib/languages/typescript';
+import javascript from 'highlight.js/lib/languages/javascript';
+import css from 'highlight.js/lib/languages/css';
+import scss from 'highlight.js/lib/languages/scss';
+import python from 'highlight.js/lib/languages/python';
+import java from 'highlight.js/lib/languages/java';
+import go from 'highlight.js/lib/languages/go';
+import rust from 'highlight.js/lib/languages/rust';
+import bash from 'highlight.js/lib/languages/bash';
+import sql from 'highlight.js/lib/languages/sql';
+import ini from 'highlight.js/lib/languages/ini';
+import properties from 'highlight.js/lib/languages/properties';
+import dockerfile from 'highlight.js/lib/languages/dockerfile';
 
-hljs.registerLanguage('kotlin', kotlin);
-hljs.registerLanguage('swift', swift);
-hljs.registerLanguage('xml', xml);
-hljs.registerLanguage('json', json);
-hljs.registerLanguage('yaml', yaml);
-hljs.registerLanguage('markdown', markdown);
-hljs.registerLanguage('groovy', groovy);
+const LANGUAGES = {
+  kotlin, swift, xml, json, yaml, markdown, groovy, typescript, javascript, css, scss,
+  python, java, go, rust, bash, sql, ini, properties, dockerfile,
+};
+for (const [name, language] of Object.entries(LANGUAGES)) hljs.registerLanguage(name, language);
 
 const BY_EXT: Record<string, string> = {
-  kt: 'kotlin', kts: 'kotlin', swift: 'swift', xml: 'xml', json: 'json',
+  kt: 'kotlin', kts: 'kotlin', swift: 'swift', json: 'json',
   yml: 'yaml', yaml: 'yaml', md: 'markdown', gradle: 'groovy',
+  ts: 'typescript', tsx: 'typescript', mts: 'typescript', cts: 'typescript',
+  js: 'javascript', jsx: 'javascript', mjs: 'javascript', cjs: 'javascript',
+  css: 'css', scss: 'scss', xml: 'xml', html: 'xml', htm: 'xml', svg: 'xml',
+  py: 'python', java: 'java', go: 'go', rs: 'rust', sh: 'bash', bash: 'bash', zsh: 'bash',
+  sql: 'sql', toml: 'ini', ini: 'ini', properties: 'properties',
 };
 
 export function langFor(path: string): string | null {
-  const ext = path.split('.').pop()?.toLowerCase() ?? '';
+  const name = path.split('/').pop() ?? '';
+  if (/^Dockerfile(\.|$)/.test(name)) return 'dockerfile';
+  const ext = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
   return BY_EXT[ext] ?? null;
 }
 
