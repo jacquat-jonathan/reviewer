@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import type { Comment } from '../../src/domain/types';
-import { CommentThread } from '../../src/adapters/in/preact/components/CommentThread';
+import { CommentThread, commentPlace } from '../../src/adapters/in/preact/components/CommentThread';
 import { ReviewContext, type ReviewCtx } from '../../src/adapters/in/preact/review-context';
 
 afterEach(cleanup);
@@ -34,7 +34,7 @@ it('preserves a failed edit for retry and closes the editor after a successful s
     return <ReviewContext.Provider value={context}><CommentThread comments={[comment]} /></ReviewContext.Provider>;
   }
   render(<Harness />);
-  expect(screen.getByText('lines 2–3')).toBeTruthy();
+  expect(screen.getByText('Lines 2–3')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   const input = screen.getByRole<HTMLTextAreaElement>('textbox');
   fireEvent.input(input, { target: { value: 'edited' } });
@@ -91,4 +91,17 @@ it('shows agent answers on their own thread and lets the reviewer resolve or reo
   expect(screen.getByText('Answer')).toBeTruthy();
   fireEvent.click(screen.getByText('Resolve')); expect(changeStatus).toHaveBeenCalledWith(['answer'], 'resolve');
   fireEvent.click(screen.getByText('Reopen')); expect(changeStatus).toHaveBeenCalledWith(['answer'], 'reopen');
+});
+
+it('names where each comment points and renders its text as Markdown', () => {
+  const base = { status: 'open' as const, outdated: false, createdAt: '2026-01-01' };
+  const anchor = { path: 'a.txt', side: 'new' as const, startLine: 4, endLine: 4, code: ['x'] };
+  expect(commentPlace({ ...base, id: '1', scope: 'line', text: '', anchor })).toBe('Line 4');
+  expect(commentPlace({ ...base, id: '2', scope: 'line', text: '', anchor: { ...anchor, side: 'old', endLine: 6 } })).toBe('Lines 4–6 (old)');
+  expect(commentPlace({ ...base, id: '3', scope: 'file', path: 'a.txt', text: '' })).toBe('Whole file');
+  expect(commentPlace({ ...base, id: '4', scope: 'overall', text: '' })).toBe('General');
+  expect(commentPlace({ ...base, id: '5', scope: 'line', text: '' })).toBe('');
+  const context = { textDrafts: {}, comments: [] } as unknown as ReviewCtx;
+  render(<ReviewContext.Provider value={context}><CommentThread comments={[{ ...base, id: '1', scope: 'line', text: 'Use `x`', anchor }]} /></ReviewContext.Provider>);
+  expect(document.querySelector('.comment .text code')?.textContent).toBe('x');
 });

@@ -8,7 +8,8 @@
     "src/application/placement.ts",
     "src/adapters/in/preact/components/CommentBox.tsx",
     "src/adapters/in/preact/components/CommentThread.tsx",
-    "src/adapters/in/preact/components/LineAction.tsx"
+    "src/adapters/in/preact/components/LineAction.tsx",
+    "src/adapters/in/preact/components/Markdown.tsx"
   ],
   "diff": [
     "src/adapters/out/git/git.ts",
@@ -21,7 +22,9 @@
     "src/adapters/in/preact/components/LazyBody.tsx",
     "src/adapters/in/preact/components/SplitFile.tsx",
     "src/adapters/in/preact/components/UnifiedFile.tsx",
-    "src/adapters/in/preact/components/LineHint.tsx"
+    "src/adapters/in/preact/wordDiff.ts",
+    "src/adapters/in/preact/hiddenLines.ts",
+    "src/adapters/in/preact/components/HiddenLines.tsx"
   ],
   "application": ["src/application/review.ts", "src/application/review-errors.ts"],
   "persistence": [
@@ -47,7 +50,8 @@
     "src/adapters/in/preact/review-context.ts",
     "src/application/session.ts",
     "src/adapters/in/preact/view-model.ts",
-    "src/adapters/in/preact/components/Toolbar.tsx"
+    "src/adapters/in/preact/components/Toolbar.tsx",
+    "src/adapters/in/preact/components/Icon.tsx"
   ],
   "agentReview": [
     "src/application/agent-review.ts",

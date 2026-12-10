@@ -29,7 +29,7 @@ export function CommentBox(props: {
         ref={ref}
         rows={3}
         value={text}
-        placeholder="Write a comment… (Cmd+Enter to add, Esc to cancel)"
+        placeholder="Write a comment… Markdown works. Cmd+Enter to add, Esc to cancel."
         onInput={(e) => {
           const v = (e.target as HTMLTextAreaElement).value;
           setText(v);
