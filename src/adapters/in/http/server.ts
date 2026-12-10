@@ -147,6 +147,11 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions, age
 
     if (rest === 'events' && method === 'GET') return subscribe(repo, res);
     if (rest === 'branches' && method === 'GET') return send(res, 200, await reviews.listBranches(repo.path));
+    if (rest === 'file' && method === 'GET') {
+      const path = url.searchParams.get('path');
+      if (!path) throw new HttpError(400, 'A file path is required');
+      return send(res, 200, await reviews.readFileLines(repo.path, path));
+    }
 
     const agentReview = url.searchParams.get('review');
     if (agentReview !== null) return agentRoutes.review(req, res, repo.id, rest, agentReview);

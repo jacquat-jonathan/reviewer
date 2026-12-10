@@ -98,6 +98,9 @@ button.with-label { display: inline-flex; align-items: center; gap: 6px; }
 .file-head .spacer { flex: 1; }
 .badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--muted); }
 .diff { overflow-x: auto; font-family: var(--code-font); font-size: var(--code-size); line-height: 1.8; tab-size: var(--tab-size); }
+.expand-gap { display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 16px; border: 0; border-radius: 0; background: var(--hunk-bg); color: var(--accent); font: 13px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; text-align: left; }
+.expand-gap:hover { text-decoration: underline; }
+.expand-gap:disabled { color: var(--muted); text-decoration: none; }
 .hunk-head { padding: 4px 16px; background: var(--hunk-bg); color: var(--muted); font-size: 13px; white-space: pre; }
 .row { display: grid; grid-template-columns: 64px 64px 28px minmax(0, 1fr); min-width: max-content; width: 100%; }
 .row .no { text-align: right; padding-right: 12px; color: var(--muted); user-select: none; font-size: calc(var(--code-size) - 2px); }

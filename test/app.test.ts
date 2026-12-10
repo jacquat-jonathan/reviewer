@@ -70,6 +70,13 @@ describe('app', () => {
     expect(r.body.viewed).toEqual({});
   });
 
+  it('serves the lines of a working-tree file for expanding hidden context, and refuses paths outside it', async () => {
+    const { api, id } = await setup({ 'src/a.txt': 'one\ntwo\n' });
+    expect(await api(`/api/repos/${id}/file?path=src%2Fa.txt`)).toEqual({ status: 200, body: { lines: ['one', 'two'] } });
+    expect((await api(`/api/repos/${id}/file?path=..%2Fx`)).status).toBe(400);
+    expect((await api(`/api/repos/${id}/file`)).status).toBe(400);
+  });
+
   it('POST /api/repos registers a repo and GET lists it with name', async () => {
     const s = await setup();
     const other = await makeTmpRepo({ 'x.txt': 'x\n' });

@@ -10,6 +10,7 @@ import { CommentBox } from './CommentBox';
 import { CommentThread } from './CommentThread';
 import { FileFrame, RANGE_HINT } from './FileFrame';
 import { LineAction } from './LineAction';
+import { useHiddenLines } from './HiddenLines';
 import type { ViewedProps } from './DiffView';
 
 function Half({ file, line, side, words }: { file: FileDiff; line?: Line; side: Side; words: Map<Line, Range[]> }) {
@@ -27,15 +28,36 @@ function Half({ file, line, side, words }: { file: FileDiff; line?: Line; side: 
   );
 }
 
+/** Lines that were hidden between hunks: shown like context on both sides, but not commentable. */
+function hiddenRows(path: string) {
+  const half = (no: number | undefined, text: string) => (
+    <div class="half context">
+      <span class="no">{no}</span>
+      <span class="sign" />
+      <code class="code" dangerouslySetInnerHTML={{ __html: highlightLine(path, text.replace(/\r$/, '')) || ' ' }} />
+    </div>
+  );
+  return (lines: Line[]) =>
+    lines.map((l) => (
+      <div key={l.newNo} class="split-row revealed">
+        {half(l.oldNo, l.text)}
+        {half(l.newNo, l.text)}
+      </div>
+    ));
+}
+
 function SplitTable({ file, placement }: { file: FileDiff; placement: Placement }) {
   const ctx = useReview();
   const d = ctx.draft;
+  const hidden = useHiddenLines(file);
+  const rows = hiddenRows(file.path);
   return (
     <div class="diff split">
       {file.hunks.map((h, i) => {
         const words = wordHighlights(h);
         return (
         <div key={i}>
+          {hidden(i, rows)}
           <div class="hunk-head">{h.header}</div>
           {pairLines(h).map((row, j) => {
             const threads = [
@@ -62,6 +84,7 @@ function SplitTable({ file, placement }: { file: FileDiff; placement: Placement 
         </div>
         );
       })}
+      {hidden(file.hunks.length, rows)}
     </div>
   );
 }

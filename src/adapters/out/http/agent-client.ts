@@ -21,6 +21,8 @@ export function createAgentClient(reviewId: string, token: string, base: Session
     `/api/repos/${encodeURIComponent(repo)}/${resource}?mode=${q.mode}${q.base ? `&base=${encodeURIComponent(q.base)}` : ''}&review=${review}`;
   const client: SessionClient = {
     ...base,
+    // An agent review shows a captured patch; the working tree may have moved on, so its lines cannot fill gaps.
+    fileLines: undefined,
     diff: (repo, q) => request(path(repo, 'diff', q), value => isDiff(value, isComment)),
     addComment: (repo, q, comment: NewComment) => request(path(repo, 'comments', q), isComment, 'POST', comment),
     editComment: (repo, q, id, text) => request(path(repo, `comments/${encodeURIComponent(id)}`, q), value => isEdited(value, isComment), 'PATCH', { text }),

@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { readFile, realpath, stat } from 'node:fs/promises';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { ReviewerError } from '../../../application/review-errors';
 import type { ReviewGit } from '../../../application/review';
 import type { Mode } from '../../../domain/types';
@@ -103,8 +105,34 @@ export async function listBranches(
   return { local, remote, defaultBase };
 }
 
+/** Files larger than this are not sent to the page to expand their hidden lines. */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+/** The lines of a file in the working tree (the new side of every review), by its path from the repository's
+ *  top folder as the diff names it. Refuses anything that resolves outside the working tree or inside .git. */
+export async function readWorkingFile(repo: string, path: string): Promise<string[]> {
+  await assertGitRepo(repo);
+  const top = await realpath((await run(repo, ['rev-parse', '--show-toplevel'])).stdout.trim());
+  let file: string;
+  try {
+    file = await realpath(resolve(top, path));
+  } catch {
+    throw new ReviewerError(`${path} is not in the working tree`);
+  }
+  const inside = relative(top, file);
+  if (!inside || inside.startsWith('..') || isAbsolute(inside) || inside.split(sep)[0] === '.git')
+    throw new ReviewerError(`${path} is not in the working tree`);
+  const info = await stat(file);
+  if (!info.isFile()) throw new ReviewerError(`${path} is not a file`);
+  if (info.size > MAX_FILE_BYTES) throw new ReviewerError(`${path} is too large to show`);
+  const lines = (await readFile(file, 'utf8')).split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  return lines;
+}
+
 export const reviewGit: ReviewGit = {
   readDiff: async (repo, query) => parseDiff(await getRawDiff(repo, query.mode, query.base)),
+  readFile: readWorkingFile,
   currentBranch,
   listBranches,
 };

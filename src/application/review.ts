@@ -9,6 +9,8 @@ export type ReviewData = { comments: Comment[]; viewed: Record<string, string> }
 
 export interface ReviewGit {
   readDiff(repo: string, query: Query): Promise<FileDiff[]>;
+  /** The lines of a working-tree file, the new side of every review. */
+  readFile(repo: string, path: string): Promise<string[]>;
   currentBranch(repo: string): Promise<string>;
   listBranches(repo: string): Promise<Branches>;
 }
@@ -40,6 +42,8 @@ export function createReviewUseCases(
 
   return {
     listBranches: (repo: string) => git.listBranches(repo),
+
+    readFileLines: async (repo: string, path: string) => ({ lines: await git.readFile(repo, path) }),
 
     async readReview(repo: string, query: Query) {
       const branch = await git.currentBranch(repo);

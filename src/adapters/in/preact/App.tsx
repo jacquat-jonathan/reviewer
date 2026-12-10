@@ -59,6 +59,7 @@ function ReviewBody({ session, showResolved, onShowResolved, settings, onSetting
     editComment: session.editComment,
     deleteComment: session.deleteComment,
     changeStatus: session.changeStatus,
+    loadLines: session.loadFileLines,
   };
   return (
     <ReviewContext.Provider value={ctx}>

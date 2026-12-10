@@ -420,6 +420,20 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     setViewed: (file: FileDiff, viewed: boolean) =>
       mutate((repo, q) => client.setViewed(repo, q, file.path, viewed ? file.hash : null)),
     reportError: (error: string) => publish({ error }),
+    /** Null when this review cannot read the working tree; otherwise the lines of a file of the active repo,
+     *  or null when reading failed (the error is shown). */
+    loadFileLines: client.fileLines
+      ? async (path: string): Promise<string[] | null> => {
+          const repo = state.repoId;
+          if (!repo || disposed) return null;
+          try {
+            return (await client.fileLines!(repo, path)).lines;
+          } catch (e) {
+            if (state.repoId === repo) publish({ error: message(e) });
+            return null;
+          }
+        }
+      : null,
   };
 }
 export type Session = ReturnType<typeof createSession>;

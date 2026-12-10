@@ -18,6 +18,7 @@ function setup(data = initial()) {
   const git = {
     currentBranch: vi.fn().mockResolvedValue('feature'),
     readDiff: vi.fn().mockResolvedValue([file, changedFile]),
+    readFile: vi.fn().mockResolvedValue(['one', 'two']),
     listBranches: vi.fn().mockResolvedValue({ local: ['main'], remote: [], defaultBase: 'main' }),
   } satisfies ReviewGit;
   const writes = vi.fn();
@@ -57,6 +58,12 @@ describe('review use cases with in-memory ports', () => {
     await review.readReview(repo, branchQuery);
     expect(writes).not.toHaveBeenCalled();
     expect((await review.readReview(repo, workingQuery)).comments).toEqual([]);
+  });
+
+  it('reads a working-tree file through the Git port', async () => {
+    const { git, review } = setup();
+    expect(await review.readFileLines(repo, 'src/a.ts')).toEqual({ lines: ['one', 'two'] });
+    expect(git.readFile).toHaveBeenCalledWith(repo, 'src/a.ts');
   });
 
   it('saves edits, applies batched status changes and reports missing IDs', async () => {

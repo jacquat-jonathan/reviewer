@@ -25,6 +25,8 @@ export type ReviewCtx = {
   editComment(id: string, text: string): Promise<boolean>;
   deleteComment(id: string): Promise<boolean>;
   changeStatus(ids: string[], action: CommentStatusAction): Promise<boolean>;
+  /** Reads a file's lines to show hidden context; absent where the review cannot (agent snapshots). */
+  loadLines?: ((path: string) => Promise<string[] | null>) | null;
 };
 
 export const ReviewContext = createContext<ReviewCtx>(null as unknown as ReviewCtx);
