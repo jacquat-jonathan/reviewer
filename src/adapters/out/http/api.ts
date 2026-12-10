@@ -2,7 +2,7 @@ import type { CommentStatusAction } from '../../../domain/comment';
 import type { CommentStatus } from '../../../domain/types';
 import type { NewComment, Query } from '../../../contracts/http/review-contract';
 import { isComment } from '../../../contracts/review-value';
-import { decodeHttpError, isAck, isBranches, isDiff, isEdited, isRegistered, isRepos } from '../../../contracts/http/review-response';
+import { decodeHttpError, isAck, isBranches, isDiff, isEdited, isFileLines, isRegistered, isRepos } from '../../../contracts/http/review-response';
 export type { Branches, DiffResponse, NewComment, Query, RepoInfo } from '../../../contracts/http/review-contract';
 
 export async function call<T>(url: string, valid: (body: unknown) => body is T, init?: RequestInit): Promise<T> {
@@ -31,6 +31,7 @@ export const api = {
   addRepo: (path: string) => call('/api/repos', isRegistered, json('POST', { path })),
   branches: (id: string) => call(`${r(id)}/branches`, isBranches),
   diff: (id: string, q: Query) => call(`${r(id)}/diff${qs(q)}`, isDiff),
+  fileLines: (id: string, path: string) => call(`${r(id)}/file?path=${encodeURIComponent(path)}`, isFileLines),
   addComment: (id: string, q: Query, c: NewComment) => call(`${r(id)}/comments${qs(q)}`, isComment, json('POST', c)),
   editComment: (id: string, q: Query, cid: string, text: string) =>
     call(`${r(id)}/comments/${cid}${qs(q)}`, isEdited, json('PATCH', { text })),

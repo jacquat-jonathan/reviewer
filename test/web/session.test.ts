@@ -190,7 +190,8 @@ describe('review session', () => {
     const adding = session.addRepo('/repo');
     session.dispose();
     pending.resolve({ id: 'a' });
-    await adding;
+    expect(await adding).toBe(false);
+    expect(await session.addRepo('/later')).toBe(false);
     session.activate('b', { mode: 'uncommitted' });
     expect(client.subscribe).not.toHaveBeenCalled();
   });
@@ -303,9 +304,9 @@ describe('review session', () => {
     await session.initialize('two', { mode: 'branch' });
     await vi.waitFor(() => expect(session.getState().query).toEqual({ mode: 'branch', base: 'main' }));
     expect(session.getState().repoId).toBe('two');
-    client.addRepo.mockResolvedValue({ id: 'one' }); await session.addRepo('/one');
+    client.addRepo.mockResolvedValue({ id: 'one' }); expect(await session.addRepo('/one')).toBe(true);
     expect(session.getState().repoId).toBe('one');
-    client.addRepo.mockRejectedValueOnce('failed add'); await session.addRepo('/bad');
+    client.addRepo.mockRejectedValueOnce('failed add'); expect(await session.addRepo('/bad')).toBe(false);
     expect(session.getState().error).toBe('failed add'); session.dispose();
     const another = setup(); another.client.repos.mockRejectedValueOnce(new Error('unavailable'));
     await another.session.initialize(); expect(another.session.getState().error).toBe('unavailable'); another.session.dispose();
@@ -430,4 +431,37 @@ describe('review session', () => {
     expect(client.diff).toHaveBeenCalledTimes(1);
   });
 
+});
+
+describe('reading working-tree files', () => {
+  it('is unavailable when the client cannot read the working tree', () => {
+    expect(setup().session.loadFileLines).toBeNull();
+  });
+
+  it('reads from the active repository and shows a failure as the error', async () => {
+    const fileLines = vi.fn().mockResolvedValueOnce({ lines: ['a'] }).mockRejectedValueOnce(new Error('gone'));
+    const { client } = setup();
+    const session = createSession({ ...client, fileLines });
+    expect(await session.loadFileLines!('x.ts')).toBeNull(); // no repository yet
+    expect(fileLines).not.toHaveBeenCalled();
+    session.activate('repo', { mode: 'uncommitted' });
+    expect(await session.loadFileLines!('x.ts')).toEqual(['a']);
+    expect(fileLines).toHaveBeenCalledWith('repo', 'x.ts');
+    expect(await session.loadFileLines!('y.ts')).toBeNull();
+    expect(session.getState().error).toBe('gone');
+  });
+
+  it('does not report a failure for a repository the reviewer has left', async () => {
+    const pending = deferred<{ lines: string[] }>();
+    const { client } = setup();
+    const session = createSession({ ...client, fileLines: vi.fn(() => pending.promise) });
+    session.activate('a', { mode: 'uncommitted' });
+    const reading = session.loadFileLines!('x.ts');
+    session.activate('b', { mode: 'uncommitted' });
+    pending.reject(new Error('late'));
+    expect(await reading).toBeNull();
+    expect(session.getState().error).not.toBe('late');
+    session.dispose();
+    expect(await session.loadFileLines!('x.ts')).toBeNull();
+  });
 });

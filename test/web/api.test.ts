@@ -149,3 +149,13 @@ it('handles initial/reopened and changed event notifications and closes the stre
   stop();
   expect(close).toHaveBeenCalledOnce();
 });
+
+it('loads a working-tree file by its encoded path and checks the response', async () => {
+  const fetch = whenFetchReturns(Response.json({ lines: ['a', ''] }));
+  await expect(api.fileLines('repo', 'src/a b#.ts')).resolves.toEqual({ lines: ['a', ''] });
+  expect(fetch).toHaveBeenCalledWith('/api/repos/repo/file?path=src%2Fa%20b%23.ts', undefined);
+  whenFetchReturns(Response.json({ lines: ['a', 1] }));
+  await expect(api.fileLines('repo', 'a')).rejects.toThrow('invalid response');
+  whenFetchReturns(Response.json({}));
+  await expect(api.fileLines('repo', 'a')).rejects.toThrow('invalid response');
+});

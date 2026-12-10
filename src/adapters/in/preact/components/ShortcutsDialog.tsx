@@ -6,6 +6,10 @@ const GROUPS: CommandGroup[] = ['Navigate', 'Review', 'View'];
 export function ShortcutsDialog(props: { commands: Command[]; onClose: () => void }) {
   return (
     <Modal title="Keyboard shortcuts" onClose={props.onClose}>
+      <section>
+        <h3 class="setting-group">Commenting</h3>
+        <p class="help-text">Hover a line and click + to comment. Shift-click another line to select a range.</p>
+      </section>
       {GROUPS.map((group) => (
         <section key={group}>
           <h3 class="setting-group">{group}</h3>

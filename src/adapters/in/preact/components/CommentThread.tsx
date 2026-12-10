@@ -2,13 +2,24 @@ import { changesCommentStatus } from '../../../../domain/comment';
 import type { Comment } from '../../../../domain/types';
 import { useReview } from '../review-context';
 import { CommentBox } from './CommentBox';
+import { Markdown } from './Markdown';
+
+/** Where a comment points: its line or lines (marked when on the old side), the whole file, or the change. */
+export function commentPlace(c: Comment): string {
+  const a = c.anchor;
+  if (a) {
+    const lines = a.startLine === a.endLine ? `Line ${a.startLine}` : `Lines ${a.startLine}–${a.endLine}`;
+    return a.side === 'old' ? `${lines} (old)` : lines;
+  }
+  if (c.scope === 'file') return 'Whole file';
+  return c.scope === 'overall' ? 'General' : '';
+}
 
 function CommentItem({ c }: { c: Comment }) {
   const ctx = useReview();
   const key = `edit:${c.id}`;
   const editing = ctx.textDrafts[key];
-  const a = c.anchor;
-  const where = a ? (a.startLine === a.endLine ? `line ${a.startLine}` : `lines ${a.startLine}–${a.endLine}`) : '';
+  const where = commentPlace(c);
   return (
     <div class={`comment ${c.status}${c.outdated ? ' outdated' : ''}`}>
       <div class="meta">
@@ -21,7 +32,7 @@ function CommentItem({ c }: { c: Comment }) {
         {!editing && c.status === 'open' && <button onClick={() => { ctx.openTextDraft(key); ctx.setTextDraft(key, c.text); }}>Edit</button>}
         {changesCommentStatus(c.status, 'reopen') && <button onClick={() => ctx.changeStatus([c.id], 'reopen')}>Reopen</button>}
         {changesCommentStatus(c.status, 'resolve') && <button onClick={() => ctx.changeStatus([c.id], 'resolve')}>Resolve</button>}
-        <button onClick={() => ctx.deleteComment(c.id)}>Delete</button>
+        <button class="danger" onClick={() => ctx.deleteComment(c.id)}>Delete</button>
       </div>
       {editing ? (
         <CommentBox
@@ -34,10 +45,10 @@ function CommentItem({ c }: { c: Comment }) {
           }}
         />
       ) : (
-        <div class="text">{c.text}</div>
+        <Markdown class="text md" text={c.text} />
       )}
       {ctx.replies?.filter((reply) => reply.commentId === c.id).map((reply) => (
-        <div class="agent-reply" key={reply.id}><strong>Agent</strong><div class="text">{reply.text}</div></div>
+        <div class="agent-reply" key={reply.id}><strong>Agent</strong><Markdown class="text md" text={reply.text} /></div>
       ))}
     </div>
   );

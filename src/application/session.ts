@@ -301,17 +301,20 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     refresh: load,
     sendToAgent: () => agentAction(() => options.agent!.send(commentsForPrompt(state.data?.comments ?? []).map((comment) => comment.id))),
     closeAgentReview: () => agentAction(() => options.agent!.close()),
-    addRepo: async (path: string) => {
-      if (disposed) return;
+    /** Resolves true when the repository was added, false when it failed (the error is shown). */
+    addRepo: async (path: string): Promise<boolean> => {
+      if (disposed) return false;
       try {
         const { id } = await client.addRepo(path);
-        if (disposed) return;
+        if (disposed) return false;
         const repos = await client.repos();
-        if (disposed) return;
+        if (disposed) return false;
         publish({ repos });
         activate(id, state.query);
+        return true;
       } catch (e) {
         publish({ error: message(e) });
+        return false;
       }
     },
     beginDraft: (file: FileDiff, side: Side, line: number, extend: boolean) => {
@@ -417,6 +420,20 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     setViewed: (file: FileDiff, viewed: boolean) =>
       mutate((repo, q) => client.setViewed(repo, q, file.path, viewed ? file.hash : null)),
     reportError: (error: string) => publish({ error }),
+    /** Null when this review cannot read the working tree; otherwise the lines of a file of the active repo,
+     *  or null when reading failed (the error is shown). */
+    loadFileLines: client.fileLines
+      ? async (path: string): Promise<string[] | null> => {
+          const repo = state.repoId;
+          if (!repo || disposed) return null;
+          try {
+            return (await client.fileLines!(repo, path)).lines;
+          } catch (e) {
+            if (state.repoId === repo) publish({ error: message(e) });
+            return null;
+          }
+        }
+      : null,
   };
 }
 export type Session = ReturnType<typeof createSession>;

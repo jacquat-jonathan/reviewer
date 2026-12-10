@@ -24,8 +24,9 @@ it('renders and acts through an injected session', async () => {
   } satisfies SessionClient;
   render(<App session={createSession(client)} />);
   await screen.findByText('No changes to review.');
-  expect(screen.getByText('Example · main')).toBeTruthy();
-  fireEvent.click(screen.getByText('General comment'));
+  expect((screen.getByLabelText('Repo') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Example');
+  expect(screen.getByTitle('Current branch').textContent).toBe('main');
+  fireEvent.click(screen.getByRole('button', { name: 'General comment' }));
   fireEvent.input(screen.getByPlaceholderText(/Write a comment/), { target: { value: 'Review text' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
   await waitFor(() =>
@@ -54,15 +55,14 @@ it('shows the active review draft when switching quickly between repositories wi
   fireEvent.click(screen.getByRole('button', { name: 'Comment on whole file' }));
   fireEvent.input(screen.getByPlaceholderText(/Write a comment/), { target: { value: 'draft A' } });
   fireEvent.change(screen.getByLabelText('Repo'), { target: { value: 'b' } });
-  await screen.findByText('B · main');
+  await waitFor(() => expect(client.diff).toHaveBeenCalledWith('b', expect.anything()));
+  await screen.findByText('code');
   fireEvent.click(screen.getByRole('button', { name: 'Comment on whole file' }));
   fireEvent.input(screen.getByPlaceholderText(/Write a comment/), { target: { value: 'draft B' } });
   fireEvent.change(screen.getByLabelText('Repo'), { target: { value: 'a' } });
-  await screen.findByText('A · main');
-  expect((screen.getByPlaceholderText(/Write a comment/) as HTMLTextAreaElement).value).toBe('draft A');
+  await waitFor(() => expect((screen.getByPlaceholderText(/Write a comment/) as HTMLTextAreaElement).value).toBe('draft A'));
   fireEvent.change(screen.getByLabelText('Repo'), { target: { value: 'b' } });
-  await screen.findByText('B · main');
-  expect((screen.getByPlaceholderText(/Write a comment/) as HTMLTextAreaElement).value).toBe('draft B');
+  await waitFor(() => expect((screen.getByPlaceholderText(/Write a comment/) as HTMLTextAreaElement).value).toBe('draft B'));
 });
 
 it('exposes review controls, saved comments, and retry after copy confirmation fails', async () => {
@@ -104,25 +104,31 @@ it('exposes review controls, saved comments, and retry after copy confirmation f
   fireEvent.keyDown(document, { key: 'Escape' });
   fireEvent.click(screen.getByTitle('Command palette')); fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Help and keyboard shortcuts' }));
+  expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' }).textContent).toContain('Hover a line and click + to comment');
+  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
+  fireEvent.keyDown(document, { key: 'Escape' });
   fireEvent.keyDown(document, { key: ',' });
   expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
   fireEvent.click(within(screen.getByRole('group', { name: 'Theme' })).getByText('Dark'));
   expect(document.documentElement.dataset.theme).toBe('dark');
   fireEvent.click(screen.getByRole('button', { name: 'Done' })); expect(screen.queryByRole('dialog')).toBeNull();
-  fireEvent.click(screen.getByText('General comment')); fireEvent.click(screen.getByText('Cancel'));
-  fireEvent.click(screen.getByText('Copy as prompt (3)'));
+  fireEvent.click(screen.getByRole('button', { name: 'General comment' })); fireEvent.click(screen.getByText('Cancel'));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy as prompt (3)' }));
   let preview = within(screen.getByRole('dialog'));
   expect(preview.getByLabelText('Prompt').textContent).toContain('Line location unavailable');
   fireEvent.click(preview.getByText('Edit prompt settings'));
   fireEvent.input(screen.getByLabelText('Text after the prompt'), { target: { value: 'Run the tests.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-  fireEvent.click(screen.getByText('Copy as prompt (3)'));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy as prompt (3)' }));
   preview = within(screen.getByRole('dialog'));
   expect(preview.getByLabelText('Prompt').textContent).toMatch(/Run the tests\.\n$/);
   expect(clipboard).not.toHaveBeenCalled();
   fireEvent.click(preview.getByText('Cancel')); expect(screen.queryByRole('dialog')).toBeNull();
   expect(changeCommentStatus).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('Copy as prompt (3)'));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy as prompt (3)' }));
   fireEvent.click(screen.getByText('Copy to clipboard'));
   await screen.findByText(/Copied, but confirmation failed/);
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -133,7 +139,7 @@ it('exposes review controls, saved comments, and retry after copy confirmation f
       ...comment, id: 'new', text: 'Added after copying',
     }],
   });
-  fireEvent.click(screen.getByText('Refresh'));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await screen.findByText('Added after copying');
   expect(screen.queryByText(/Copied, but confirmation failed/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry confirmation' }));

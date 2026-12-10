@@ -9,13 +9,14 @@ import { createBrowserSession } from '../../src/bootstrap/browser';
 import { App } from '../../src/adapters/in/preact/App';
 
 afterEach(() => { cleanup(); sessionStorage.clear(); localStorage.clear(); history.replaceState(null, '', '/'); vi.clearAllMocks(); });
+const file = { path: 'a.txt', hash: 'h', status: 'modified' as const, added: 1, removed: 0, hunks: [], collapsedByDefault: false };
 function harness() {
   const comment = { id: 'one', scope: 'overall' as const, text: 'Feedback', status: 'open' as const, outdated: false, createdAt: '2026-01-01' };
   const agent: AgentReview = { id: 'review', repoId: 'repo', closed: false, activeBatchId: null, revisions: [], replies: [] };
   const client: SessionClient = {
     repos: vi.fn().mockResolvedValue([{ id: 'repo', path: '/repo', name: 'Repository' }]),
     branches: vi.fn().mockResolvedValue({ local: [], remote: [], defaultBase: null }),
-    diff: vi.fn().mockResolvedValue({ branch: 'main', files: [], comments: [comment], viewed: {} }),
+    diff: vi.fn().mockResolvedValue({ branch: 'main', files: [file], comments: [comment], viewed: {} }),
     subscribe: vi.fn().mockReturnValue(vi.fn()), addRepo: vi.fn(), addComment: vi.fn(), editComment: vi.fn(),
     deleteComment: vi.fn(), changeCommentStatus: vi.fn(), setViewed: vi.fn(),
   };
@@ -43,8 +44,14 @@ it('shows an error for a failed send, allows retry, and renders closed reviews r
   api.inspect.mockResolvedValue({ ...agent, closed: true });
   fireEvent.click(screen.getByText('Close review'));
   await screen.findByText(/Agent review.*closed/);
-  expect((screen.getByText('General comment') as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'General comment' }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByText('Close review') as HTMLButtonElement).disabled).toBe(true);
+  // The filters still work on a closed review, but files can no longer be marked as viewed.
+  const showResolved = screen.getByLabelText('Show resolved') as HTMLInputElement;
+  expect(showResolved.matches(':disabled')).toBe(false);
+  expect((screen.getByLabelText('Filter files') as HTMLInputElement).matches(':disabled')).toBe(false);
+  expect(screen.getAllByTitle('Mark as viewed').every((box) => (box as HTMLInputElement).disabled)).toBe(true);
+  expect(document.querySelector('.content-lock')?.matches(':disabled')).toBe(true);
 });
 it('requests the original capability when a reviewer link has no token', () => {
   history.replaceState(null, '', '/?repo=repo&review=missing');

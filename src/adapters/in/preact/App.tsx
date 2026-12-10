@@ -10,7 +10,7 @@ import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { buildCommands, keyLabel, paletteItems, useShortcuts } from './commands';
 import { CommandPalette } from './components/CommandPalette';
 import { FileList } from './components/FileList';
-import { LineHint } from './components/LineHint';
+import { Icon } from './components/Icon';
 import { promptOptions, useSettings, type Layout, type Settings } from './settings';
 import { ReviewContext, type ReviewCtx } from './review-context';
 import type { Session } from '../../../application/session';
@@ -20,7 +20,7 @@ import type { AgentReview } from '../../../domain/agent-review';
 const shallowEqual = (a: unknown[], b: unknown[]) =>
   a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 
-function ReviewBody({ session, showResolved, settings, onSettings, agent }: { session: Session; showResolved: boolean; settings: Settings; onSettings: (change: Partial<Settings>) => void; agent?: AgentReview }) {
+function ReviewBody({ session, locked, showResolved, onShowResolved, settings, onSettings, agent }: { session: Session; locked: boolean; showResolved: boolean; onShowResolved: (show: boolean) => void; settings: Settings; onSettings: (change: Partial<Settings>) => void; agent?: AgentReview }) {
   const { layout, collapseViewed } = settings;
   const [, render] = useState(0);
   useLayoutEffect(
@@ -59,6 +59,7 @@ function ReviewBody({ session, showResolved, settings, onSettings, agent }: { se
     editComment: session.editComment,
     deleteComment: session.deleteComment,
     changeStatus: session.changeStatus,
+    loadLines: session.loadFileLines,
   };
   return (
     <ReviewContext.Provider value={ctx}>
@@ -70,7 +71,12 @@ function ReviewBody({ session, showResolved, settings, onSettings, agent }: { se
           onViewed={session.setViewed}
           hideViewed={settings.hideViewed}
           onHideViewed={(hideViewed) => onSettings({ hideViewed })}
+          showResolved={showResolved}
+          onShowResolved={onShowResolved}
+          locked={locked}
         />
+        {/* A closed review is read-only; its filters in the sidebar keep working. */}
+        <fieldset class="content-lock" disabled={locked}>
         <main class="content">
           {textDrafts.overall && (
             <CommentBox
@@ -100,6 +106,7 @@ function ReviewBody({ session, showResolved, settings, onSettings, agent }: { se
             </section>
           )}
         </main>
+        </fieldset>
       </div>
     </ReviewContext.Provider>
   );
@@ -125,7 +132,7 @@ export function App({ session }: { session: Session }) {
     };
   }, [session]);
   const vm = reviewViewModel(session, showResolved);
-  const { repoId, query, repos, branches, data, error, open, repo, agent, agentMode, agentError, agentBusy, bindingMissing } = vm;
+  const { repoId, query, repos, branches, data, error, open, agent, agentMode, agentError, agentBusy, bindingMissing } = vm;
   useEffect(() => {
     if (!repoId) return;
     try {
@@ -159,23 +166,29 @@ export function App({ session }: { session: Session }) {
     <div class="app">
       <header class="topbar">
         <span class="title">Reviewer</span>
-        {repo && (
-          <span>
-            {repo.name}
-            {data ? ` · ${data.branch}` : ''}
-          </span>
+        {agentMode ? (
+          <>
+            <span class="agent-status">Agent review {agent?.closed ? '· closed' : agent?.activeBatchId ? '· waiting for agent' : '· ready for feedback'}</span>
+            <button class="icon-button" aria-label="Refresh" title="Refresh (r)" onClick={() => void session.refresh()}><Icon name="refresh" /></button>
+          </>
+        ) : (
+          <Toolbar
+            repos={repos}
+            repoId={repoId}
+            branch={data?.branch}
+            query={query}
+            branches={branches}
+            onRepo={(id) => session.activate(id, query)}
+            onQuery={setQuery}
+            onAddRepo={session.addRepo}
+            onRefresh={() => void session.refresh()}
+          />
         )}
         <span class="spacer" />
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={showResolved}
-            onChange={(e) => setShowResolved((e.target as HTMLInputElement).checked)}
-          />{' '}
-          Show resolved
-        </label>
-        <button disabled={!data || !!agent?.closed} onClick={() => session.openTextDraft('overall')}>
-          General comment
+        <button class="search-field" aria-label="Search files and commands" title="Command palette" onClick={() => setDialog('palette')}>
+          <Icon name="search" />
+          <span class="search-label">Search…</span>
+          <kbd>{keyLabel(commands.find((c) => c.id === 'palette')!)}</kbd>
         </button>
         <div class="seg" role="group" aria-label="Layout">
           <button class={layout === 'unified' ? 'on' : ''} onClick={() => setLayout('unified')}>
@@ -185,31 +198,29 @@ export function App({ session }: { session: Session }) {
             Split
           </button>
         </div>
-        <button onClick={() => setDialog('settings')} title="Theme, font size, diff display…">Settings</button>
-        <button class="quiet" onClick={() => setDialog('palette')} title="Command palette">{keyLabel(commands.find((c) => c.id === 'palette')!)}</button>
+        <button class="quiet with-label" aria-label="General comment" title="Comment on the whole change (c)" disabled={!data || !!agent?.closed} onClick={() => session.openTextDraft('overall')}>
+          <Icon name="comment" /><span class="label">General comment</span>
+        </button>
+        <button class="icon-button" aria-label="Help and keyboard shortcuts" title="Help and keyboard shortcuts (?)" onClick={() => setDialog('shortcuts')}>
+          <Icon name="help" />
+        </button>
+        <button class="icon-button" aria-label="Settings" title="Theme, font size, diff display… (,)" onClick={() => setDialog('settings')}>
+          <Icon name="settings" />
+        </button>
         {agentMode ? (
           <>
-            <button class="primary" disabled={!agent || agent.closed || !!agent.activeBatchId || agentBusy || open.length === 0} onClick={() => void session.sendToAgent()}>
-              Send to agent ({open.length})
-            </button>
             <button disabled={!agent || agent.closed || agentBusy} onClick={() => void session.closeAgentReview()}>Close review</button>
+            <button class="primary with-count" aria-label={`Send to agent (${open.length})`} disabled={!agent || agent.closed || !!agent.activeBatchId || agentBusy || open.length === 0} onClick={() => void session.sendToAgent()}>
+              Send to agent <span class="count">{open.length}</span>
+            </button>
           </>
-        ) : <button class="primary" disabled={open.length === 0} onClick={() => setDialog('prompt')}>Copy as prompt ({open.length})</button>}
+        ) : (
+          <button class="primary with-count" aria-label={`Copy as prompt (${open.length})`} onClick={() => setDialog('prompt')}>
+            <Icon name="copy" /> Copy as prompt <span class="count">{open.length}</span>
+          </button>
+        )}
       </header>
-      {agentMode ? <div class="toolbar">Agent review {agent?.closed ? '· closed' : agent?.activeBatchId ? '· waiting for agent' : '· ready for feedback'} <button onClick={() => void session.refresh()}>Refresh</button></div> : (
-      <Toolbar
-        repos={repos}
-        repoId={repoId}
-        query={query}
-        branches={branches}
-        onRepo={(id) => session.activate(id, query)}
-        onQuery={setQuery}
-        onAddRepo={session.addRepo}
-        onRefresh={() => void session.refresh()}
-      />
-      )}
       {agentError && <div class="banner" role="alert">{agentError}</div>}
-      <LineHint />
       {(error || vm.copyPending) && (
         <div class="banner">
           {error ?? 'Prompt copied. Confirmation is pending.'}{' '}
@@ -218,9 +229,7 @@ export function App({ session }: { session: Session }) {
           )}
         </div>
       )}
-      <fieldset disabled={agentMode && (!agent || agent.closed)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <ReviewBody key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} settings={settings} onSettings={updateSettings} agent={agent ?? undefined} />
-      </fieldset>
+      <ReviewBody locked={agentMode && (!agent || agent.closed)} key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} onShowResolved={setShowResolved} settings={settings} onSettings={updateSettings} agent={agent ?? undefined} />
       {preview !== null && (
         <PromptDialog text={preview} count={open.length} onCopy={copyPrompt} onClose={() => setDialog(null)} onEditTemplate={() => setDialog('settings')} />
       )}

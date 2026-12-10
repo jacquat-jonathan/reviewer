@@ -3,7 +3,8 @@ import { stat, readFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeTmpRepo } from './helpers/tmpRepo';
-import { getRawDiff, listBranches, currentBranch, assertGitRepo, ReviewerError } from '../src/adapters/out/git/git';
+import { getRawDiff, listBranches, currentBranch, assertGitRepo, readWorkingFile, ReviewerError } from '../src/adapters/out/git/git';
+import { symlink } from 'node:fs/promises';
 
 describe('getRawDiff', () => {
   it('uncommitted diff includes modified and staged files', async () => {
@@ -110,5 +111,24 @@ describe('listBranches', () => {
     const b = await listBranches(r.dir);
     expect(b.local).toContain('develop');
     expect(b.defaultBase).toBe('develop');
+  });
+});
+
+describe('readWorkingFile', () => {
+  it('reads a file of the working tree as lines, from the top folder even when a subfolder is registered', async () => {
+    const r = await makeTmpRepo({ 'src/a.ts': 'one\r\ntwo\n\nfour\n', 'b.txt': 'no newline' });
+    expect(await readWorkingFile(r.dir, 'src/a.ts')).toEqual(['one\r', 'two', '', 'four']);
+    expect(await readWorkingFile(join(r.dir, 'src'), 'b.txt')).toEqual(['no newline']);
+    await r.write('untracked.txt', 'new\n');
+    expect(await readWorkingFile(r.dir, 'untracked.txt')).toEqual(['new']);
+  });
+
+  it('refuses paths outside the working tree, inside .git, folders and missing files', async () => {
+    const r = await makeTmpRepo({ 'a.txt': 'one\n' });
+    const outside = await mkdtemp(join(tmpdir(), 'reviewer-outside-'));
+    await symlink(outside, join(r.dir, 'link'));
+    for (const path of ['../secret', '/etc/hosts', '.git/config', 'link/x', 'missing.txt', '.', 'src/..']) {
+      await expect(readWorkingFile(r.dir, path), path).rejects.toBeInstanceOf(ReviewerError);
+    }
   });
 });

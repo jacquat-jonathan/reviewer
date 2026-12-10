@@ -57,9 +57,9 @@ it('does not move the page when a file further down is ticked from the sidebar',
 it('starts viewed files collapsed and opens one again once it has changed', () => {
   const view = render(show({ viewed: { 'a.txt': 'h1' }, onViewed: vi.fn(), collapseViewed: true }));
   expect(body()).toBeNull();
-  fireEvent.click(screen.getByText('Show diff'));
+  fireEvent.click(screen.getByRole('button', { name: 'Show diff' }));
   expect(body()).toBeTruthy();
-  fireEvent.click(screen.getByText('Hide diff'));
+  fireEvent.click(screen.getByRole('button', { name: 'Hide diff' }));
   view.rerender(show({ viewed: { 'a.txt': 'h1' }, onViewed: vi.fn(), collapseViewed: true }, { ...file, hash: 'h2' }));
   expect(body()).toBeTruthy();
 });
