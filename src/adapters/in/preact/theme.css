@@ -3,6 +3,7 @@
   --accent: #0969da; --add-bg: #e6ffec; --add-gutter: #ccffd8; --del-bg: #ffebe9; --del-gutter: #ffd7d5;
   --selected-bg: #fff3b0; --hunk-bg: #ddf4ff; --comment-bg: #fff8e5; --comment-border: #d4a72c;
   --tok-keyword: #cf222e; --tok-string: #0a3069; --tok-comment: #6e7781; --tok-number: #0550ae; --tok-title: #8250df;
+  --plus: #1a7f37; --minus: #cf222e;
   --code-font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --code-size: 15px; --tab-size: 4; /* set from the settings */
   --topbar-h: 56px; /* sticky bars below stick at this offset; the comment box scroll margin uses it too */
@@ -12,6 +13,7 @@
   --accent: #58a6ff; --add-bg: #12261e; --add-gutter: #1b4332; --del-bg: #2d1517; --del-gutter: #4c1d21;
   --selected-bg: #3d3300; --hunk-bg: #121d2f; --comment-bg: #2a2410; --comment-border: #9e6a03;
   --tok-keyword: #ff7b72; --tok-string: #a5d6ff; --tok-comment: #8b949e; --tok-number: #79c0ff; --tok-title: #d2a8ff;
+  --plus: #3fb950; --minus: #f85149;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
@@ -57,16 +59,22 @@ button.with-label { display: inline-flex; align-items: center; gap: 6px; }
 .file-filter input[type='search'] { font: inherit; font-size: 14px; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
 .file-filter input[type='search']:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .file-filter-empty { padding: 8px 10px; font-size: 14px; color: var(--muted); }
-.file-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 14px; line-height: 1.35; }
-.file-item a { color: inherit; text-decoration: none; flex: 1; min-width: 0; }
-.file-item input[type='checkbox'] { margin-top: 3px; cursor: pointer; }
-.file-item.viewed { opacity: 0.55; }
+.progress-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+.progress { flex: 1; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--plus); border-radius: 3px; transition: width 0.2s ease-out; }
+.file-group { display: flex; align-items: center; gap: 6px; margin: 10px 0 2px; padding: 0 10px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-item { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; font-size: 14px; line-height: 1.35; }
+.file-item a { display: flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; flex: 1; min-width: 0; }
+.file-item input[type='checkbox'] { margin: 0; cursor: pointer; }
+.file-item.viewed .name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border); }
 .file-item:hover { background: var(--bg); }
-.file-item .dir { color: var(--muted); font-size: 12px; word-break: break-all; }
-.file-item .name { font-weight: 600; word-break: break-all; }
-.file-item .counts { font-size: 12px; margin-left: 6px; }
-.plus { color: #1a7f37; } .minus { color: #cf222e; }
-:root[data-theme='dark'] .plus { color: #3fb950; } :root[data-theme='dark'] .minus { color: #f85149; }
+.file-item.current { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
+.file-item .status { flex: none; width: 14px; font: 600 12px/1 var(--code-font); text-align: center; }
+.status-added { color: var(--plus); } .status-deleted { color: var(--minus); } .status-modified { color: var(--comment-border); } .status-renamed, .status-binary { color: var(--accent); }
+.file-item .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.file-item .counts { font-size: 12px; margin-left: auto; flex: none; }
+.comment-count { display: inline-flex; align-items: center; gap: 3px; flex: none; font-size: 12px; color: var(--comment-border); }
+.plus { color: var(--plus); } .minus { color: var(--minus); }
 .content { padding: 24px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
 .empty { color: var(--muted); padding: 48px 0; text-align: center; font-size: 18px; }
 

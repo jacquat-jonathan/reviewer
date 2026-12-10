@@ -47,5 +47,5 @@ it('hides viewed files when asked, and says so when every file is viewed', () =>
   const all = Object.fromEntries(files.map((x) => [x.path, 'h']));
   view.rerender(<FileList files={files} comments={[]} viewed={all} onViewed={vi.fn()} hideViewed onHideViewed={onHideViewed} />);
   expect(screen.getByText('All files viewed.')).toBeTruthy();
-  expect(screen.getByRole('heading').textContent).toBe('3 changed files · viewed 3/3');
+  expect(screen.getByText('3 of 3 viewed')).toBeTruthy();
 });

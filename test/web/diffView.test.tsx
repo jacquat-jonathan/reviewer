@@ -30,17 +30,19 @@ const comments: Comment[] = [
 it('counts viewed hashes and matching comments and reports a checkbox change for its file', () => {
   const onViewed = vi.fn();
   const view = render(<FileList files={[file, other]} comments={comments} viewed={{ [file.path]: 'stale', [other.path]: other.hash }} onViewed={onViewed} />);
-  expect(screen.getByRole('heading').textContent).toBe('2 changed files · viewed 1/2');
+  expect(screen.getByRole('heading').textContent).toBe('2 changed files');
+  expect(screen.getByText('1 of 2 viewed')).toBeTruthy();
   expect(screen.getByTitle('2 comments').closest('a')?.getAttribute('href')).toBe('#file-0');
   expect(screen.getByTitle('1 comment').closest('a')?.getAttribute('href')).toBe('#file-1');
-  expect(screen.getByText('src/')).toBeTruthy();
+  expect(document.querySelector('.file-group')?.textContent).toBe('src');
   const [first, second] = screen.getAllByRole<HTMLInputElement>('checkbox');
   expect(first.checked).toBe(false);
   expect(second.checked).toBe(true);
   fireEvent.click(first);
   expect(onViewed).toHaveBeenCalledWith(file, true);
   view.rerender(<FileList files={[file]} comments={[]} viewed={{}} onViewed={onViewed} />);
-  expect(screen.getByRole('heading').textContent).toBe('1 changed file · viewed 0/1');
+  expect(screen.getByRole('heading').textContent).toBe('1 changed file');
+  expect(screen.getByText('0 of 1 viewed')).toBeTruthy();
   expect(screen.queryByTitle(/comments?/)).toBeNull();
 });
 
