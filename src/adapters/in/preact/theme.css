@@ -81,11 +81,20 @@ button.with-label { display: inline-flex; align-items: center; gap: 6px; }
 /* overflow: clip, not hidden: hidden would make the card the scroll area of its sticky header and push the header down over the content */
 .file { border: 1px solid var(--border); border-radius: 10px; overflow: clip; scroll-margin-top: var(--topbar-h); }
 .file.viewed .file-head { border-bottom: 0; }
-.file.viewed .file-head .path { color: var(--muted); }
-.viewed-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); cursor: pointer; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.file.viewed .file-head .path .name { color: var(--muted); }
+.viewed-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; }
 .file.viewed .viewed-toggle { color: var(--text); background: var(--bg); }
-.file-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: var(--topbar-h); z-index: 5; }
-.file-head .path { font-family: var(--code-font); font-size: 15px; font-weight: 600; word-break: break-all; }
+.file-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: var(--topbar-h); z-index: 5; }
+.file-head .path { display: flex; min-width: 0; font-family: var(--code-font); font-size: 14px; white-space: nowrap; }
+.file-head .path .dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); } /* a long path loses folders, never the name */
+.file-head .path .name { flex: none; font-weight: 600; }
+.file-head .plus, .file-head .minus { font-size: 13px; font-weight: 600; }
+.toggle-diff .icon { transition: transform 0.15s ease-out; }
+.toggle-diff[aria-expanded='false'] .icon { transform: rotate(-90deg); }
+.toggle-space { width: 32px; flex: none; }
+.change-bar { display: inline-flex; gap: 2px; }
+.change-bar span { width: 8px; height: 8px; border-radius: 2px; background: var(--border); }
+.change-bar .block-add { background: var(--plus); } .change-bar .block-del { background: var(--minus); }
 .file-head .spacer { flex: 1; }
 .badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--muted); }
 .diff { overflow-x: auto; font-family: var(--code-font); font-size: var(--code-size); line-height: 1.8; tab-size: var(--tab-size); }
