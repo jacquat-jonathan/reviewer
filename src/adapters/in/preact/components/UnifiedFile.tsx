@@ -1,6 +1,7 @@
 import { Fragment } from 'preact';
 import type { FileDiff } from '../../../../domain/types';
 import { highlightLine } from '../highlight';
+import { markRanges, wordHighlights } from '../wordDiff';
 import { describeDraft, inDraftRange } from '../../../../application/draft';
 import { lineKey, placeComments, type Placement } from '../../../../application/placement';
 import { useReview } from '../review-context';
@@ -17,7 +18,9 @@ function DiffTable({ file, placement }: { file: FileDiff; placement: Placement }
   const d = ctx.draft;
   return (
     <div class="diff">
-      {file.hunks.map((h, i) => (
+      {file.hunks.map((h, i) => {
+        const words = wordHighlights(h);
+        return (
         <div key={i}>
           <div class="hunk-head">{h.header}</div>
           {h.lines.map((l, j) => {
@@ -42,7 +45,7 @@ function DiffTable({ file, placement }: { file: FileDiff; placement: Placement }
                   <span class={`no${l.newNo !== undefined ? ' clickable' : ''}`} title="Comment on this line (shift-click to extend)"
                     onClick={(e) => l.newNo !== undefined && ctx.beginDraft(file, 'new', l.newNo, e.shiftKey)}>{l.newNo ?? ''}</span>
                   <span class="sign">{SIGN[l.kind]}</span>
-                  <code class="code" dangerouslySetInnerHTML={{ __html: highlightLine(file.path, l.text.replace(/\r$/, '')) || ' ' }} />
+                  <code class="code" dangerouslySetInnerHTML={{ __html: markRanges(highlightLine(file.path, l.text.replace(/\r$/, '')), words.get(l) ?? []) || ' ' }} />
                 </div>
                 {threads.length > 0 && <div class="row-extra"><CommentThread comments={threads} /></div>}
                 {draftHere && (
@@ -54,7 +57,8 @@ function DiffTable({ file, placement }: { file: FileDiff; placement: Placement }
             );
           })}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

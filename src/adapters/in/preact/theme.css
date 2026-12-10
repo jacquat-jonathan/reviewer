@@ -3,7 +3,7 @@
   --accent: #0969da; --add-bg: #e6ffec; --add-gutter: #ccffd8; --del-bg: #ffebe9; --del-gutter: #ffd7d5;
   --selected-bg: #fff3b0; --hunk-bg: #ddf4ff; --comment-bg: #fff8e5; --comment-border: #d4a72c;
   --tok-keyword: #cf222e; --tok-string: #0a3069; --tok-comment: #6e7781; --tok-number: #0550ae; --tok-title: #8250df;
-  --plus: #1a7f37; --minus: #cf222e;
+  --plus: #1a7f37; --minus: #cf222e; --add-word: #abf2bc; --del-word: #ffcecb;
   --code-font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --code-size: 15px; --tab-size: 4; /* set from the settings */
   --topbar-h: 56px; /* sticky bars below stick at this offset; the comment box scroll margin uses it too */
@@ -13,7 +13,7 @@
   --accent: #58a6ff; --add-bg: #12261e; --add-gutter: #1b4332; --del-bg: #2d1517; --del-gutter: #4c1d21;
   --selected-bg: #3d3300; --hunk-bg: #121d2f; --comment-bg: #2a2410; --comment-border: #9e6a03;
   --tok-keyword: #ff7b72; --tok-string: #a5d6ff; --tok-comment: #8b949e; --tok-number: #79c0ff; --tok-title: #d2a8ff;
-  --plus: #3fb950; --minus: #f85149;
+  --plus: #3fb950; --minus: #f85149; --add-word: rgb(46 160 67 / 0.45); --del-word: rgb(248 81 73 / 0.45);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
@@ -120,6 +120,9 @@ button.with-label { display: inline-flex; align-items: center; gap: 6px; }
 .half.add { background: var(--add-bg); } .half.add .no { background: var(--add-gutter); }
 .half.del { background: var(--del-bg); } .half.del .no { background: var(--del-gutter); }
 .half.empty-half { background: var(--panel); }
+mark.wd { color: inherit; border-radius: 3px; padding: 1px 0; }
+.row.add mark.wd, .half.add mark.wd { background: var(--add-word); }
+.row.del mark.wd, .half.del mark.wd { background: var(--del-word); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 .no.clickable, .half .no.clickable { cursor: pointer; }

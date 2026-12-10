@@ -82,3 +82,20 @@ it.each(['unified', 'split'] as const)('keeps both anchored comments and opens a
   fireEvent.click(newNumber);
   expect(beginDraft).toHaveBeenLastCalledWith(file, 'new', 2, false);
 });
+
+it.each(['unified', 'split'] as const)('marks the changed words of a paired line in %s layout', (layout) => {
+  const edited: FileDiff = {
+    ...file,
+    hunks: [{ header: '@@ -1 +1 @@', lines: [
+      { kind: 'del', oldNo: 1, text: 'const limit = 100;' },
+      { kind: 'add', newNo: 1, text: 'const limit = 50;' },
+    ] }],
+  };
+  const context = { comments: [], textDrafts: {}, draft: null } as unknown as ReviewCtx;
+  const { container } = render(
+    <ReviewContext.Provider value={context}><DiffView files={[edited]} layout={layout} /></ReviewContext.Provider>,
+  );
+  const marks = (kind: string) => Array.from(container.querySelectorAll(`.${kind} mark.wd`)).map((m) => m.textContent);
+  expect(marks('del')).toEqual(['100']);
+  expect(marks('add')).toEqual(['50']);
+});
