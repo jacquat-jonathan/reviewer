@@ -5,6 +5,7 @@ import type { Branches, DiffResponse, NewComment, Query, RepoInfo } from './revi
 export type SessionClient = {
   repos(): Promise<RepoInfo[]>;
   addRepo(path: string): Promise<{ id: string }>;
+  pickRepo?(): Promise<{ path: string | null }>;
   branches(id: string): Promise<Branches>;
   diff(id: string, query: Query): Promise<DiffResponse>;
   /** The lines of a working-tree file, or at a specific Git ref when reviewing a stack layer. */

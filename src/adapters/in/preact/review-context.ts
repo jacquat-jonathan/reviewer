@@ -23,6 +23,7 @@ export type ReviewCtx = {
   cancelTextDraft(key: string): void;
   addFileComment(path: string, text: string): Promise<boolean>;
   editComment(id: string, text: string): Promise<boolean>;
+  replyTo(parent: Comment, text: string): Promise<boolean>;
   deleteComment(id: string): Promise<boolean>;
   changeStatus(ids: string[], action: CommentStatusAction): Promise<boolean>;
   /** Reads a file's lines to show hidden context; absent where the review cannot (agent snapshots). */

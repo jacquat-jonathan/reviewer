@@ -4,13 +4,28 @@ import { Dropdown, type DropdownGroup } from './Dropdown';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 
-function AddRepoDialog(props: { onAdd: (path: string) => Promise<boolean>; onClose: () => void }) {
+function AddRepoDialog(props: {
+  onAdd: (path: string) => Promise<boolean>;
+  onPick?: () => Promise<string | null>;
+  onClose: () => void;
+}) {
   const [path, setPath] = useState('');
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
   const add = async () => {
     setBusy(true);
     if (await props.onAdd(path.trim())) return props.onClose();
     setBusy(false); // the error is shown on the page; keep the path so it can be fixed
+  };
+  const pick = async () => {
+    if (!props.onPick) return;
+    setPicking(true);
+    try {
+      const picked = await props.onPick();
+      if (picked) setPath(picked);
+    } finally {
+      setPicking(false);
+    }
   };
   return (
     <Modal
@@ -20,7 +35,7 @@ function AddRepoDialog(props: { onAdd: (path: string) => Promise<boolean>; onClo
         <>
           <span class="spacer" />
           <button onClick={props.onClose}>Cancel</button>
-          <button class="primary" type="submit" form="add-repo" disabled={busy || !path.trim()}>Add</button>
+          <button class="primary" type="submit" form="add-repo" disabled={busy || picking || !path.trim()}>Add</button>
         </>
       }
     >
@@ -32,6 +47,11 @@ function AddRepoDialog(props: { onAdd: (path: string) => Promise<boolean>; onClo
           data-autofocus
           onInput={(e) => setPath((e.target as HTMLInputElement).value)}
         />
+        {props.onPick && (
+          <button type="button" onClick={() => void pick()} disabled={busy || picking}>
+            {picking ? 'Choosing…' : 'Browse…'}
+          </button>
+        )}
       </form>
     </Modal>
   );
@@ -49,7 +69,10 @@ export function Toolbar(props: {
   onRepo: (id: string) => void;
   onQuery: (q: Query) => void;
   onAddRepo: (path: string) => Promise<boolean>;
+  onPickRepo?: () => Promise<string | null>;
   onRefresh: () => void;
+  /** Agent reviews stay on the repo they started in; the picker is hidden there. */
+  hideRepo?: boolean;
 }) {
   const { repos, repoId, query, branches, recentBases = [] } = props;
   const [adding, setAdding] = useState(false);
@@ -79,26 +102,36 @@ export function Toolbar(props: {
 
   return (
     <>
-      <span class="repo-picker">
-        <Dropdown
-          label="Repo"
-          value={repoId ?? ''}
-          placeholder="Add repository…"
-          groups={repoGroups}
-          searchable={repos.length > 5}
-          searchPlaceholder="Filter repositories…"
-          onChange={props.onRepo}
-          footerAction={{ label: '+ Add repository…', onClick: () => setAdding(true) }}
-        />
-        {props.branch && <span class="branch" title="Current branch">{props.branch}</span>}
-      </span>
+      {!props.hideRepo && (
+        <span class="repo-picker">
+          <Dropdown
+            label="Repo"
+            value={repoId ?? ''}
+            placeholder="Add repository…"
+            groups={repoGroups}
+            searchable={repos.length > 5}
+            searchPlaceholder="Filter repositories…"
+            onChange={props.onRepo}
+            footerAction={{ label: '+ Add repository…', onClick: () => setAdding(true) }}
+          />
+          {props.branch && <span class="branch" title="Current branch">{props.branch}</span>}
+        </span>
+      )}
       <div class="seg" role="group" aria-label="Compare">
-        <button class={query.mode === 'uncommitted' ? 'on' : ''} onClick={() => props.onQuery({ mode: 'uncommitted' })}>
-          Uncommitted vs HEAD
+        <button
+          class={query.mode === 'uncommitted' ? 'on' : ''}
+          title={query.head ? `Uncommitted changes against ${query.head}` : 'Uncommitted changes against HEAD'}
+          onClick={() => props.onQuery(query.head ? { mode: 'uncommitted', head: query.head } : { mode: 'uncommitted' })}
+        >
+          {query.head ? 'Uncommitted vs layer' : 'Uncommitted vs HEAD'}
         </button>
         <button
           class={query.mode === 'branch' ? 'on' : ''}
-          onClick={() => props.onQuery({ mode: 'branch', base: query.base ?? branches?.defaultBase ?? undefined })}
+          onClick={() => {
+            const layer = query.head ? branches?.stack?.find((l) => l.name === query.head) : undefined;
+            const base = query.base ?? layer?.base ?? branches?.defaultBase ?? undefined;
+            props.onQuery(query.head ? { mode: 'branch', base, head: query.head } : { mode: 'branch', base });
+          }}
         >
           Branch vs base
         </button>
@@ -118,7 +151,7 @@ export function Toolbar(props: {
       <button class="icon-button" aria-label="Refresh" title="Refresh the diff (r)" onClick={props.onRefresh}>
         <Icon name="refresh" />
       </button>
-      {adding && <AddRepoDialog onAdd={props.onAddRepo} onClose={() => setAdding(false)} />}
+      {adding && <AddRepoDialog onAdd={props.onAddRepo} onPick={props.onPickRepo} onClose={() => setAdding(false)} />}
     </>
   );
 }

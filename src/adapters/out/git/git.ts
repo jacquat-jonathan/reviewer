@@ -59,6 +59,7 @@ async function untrackedDiff(repo: string): Promise<string> {
   return out;
 }
 
+/** `head` in branch mode is a stack layer's PR range (base..head); in uncommitted mode it is the layer whose commit the working tree is compared with. */
 export async function getRawDiff(repo: string, mode: Mode, base?: string, head?: string): Promise<string> {
   await assertGitRepo(repo);
   let from: string;
@@ -85,6 +86,14 @@ export async function getRawDiff(repo: string, mode: Mode, base?: string, head?:
     if (head) {
       return (await run(repo, ['diff', '-M', '--no-color', '--no-ext-diff', from, head])).stdout;
     }
+  } else if (head) {
+    // Uncommitted changes compared with a stack layer's commit
+    try {
+      await run(repo, ['rev-parse', '--verify', '-q', `${head}^{commit}`]);
+    } catch {
+      throw new ReviewerError(`Head ref "${head}" does not exist in ${repo}`);
+    }
+    from = head;
   } else {
     from = (await hasHead(repo)) ? 'HEAD' : EMPTY_TREE;
   }

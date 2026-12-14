@@ -61,7 +61,7 @@ it.each(['unified', 'split'] as const)('keeps both anchored comments and opens a
     setDraftText() {}, cancelDraft() {},
     async submitDraft() { return true; },
     async addFileComment() { return true; },
-    async editComment() { return true; },
+    async editComment() { return true; }, async replyTo() { return true; },
     async deleteComment() { return true; },
     async changeStatus() { return true; },
   };

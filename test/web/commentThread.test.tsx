@@ -28,6 +28,7 @@ it('preserves a failed edit for retry and closes the editor after a successful s
     async submitDraft() { return true; },
     async addFileComment() { return true; },
     async editComment(id, text) { const ok = await editComment(id, text); if (ok) setDrafts({}); return ok; },
+    async replyTo() { return true; },
     async deleteComment() { return true; },
     async changeStatus() { return true; },
   };
@@ -59,7 +60,7 @@ it('offers actions matching each lifecycle status', () => {
     beginDraft() {}, setDraftText() {}, cancelDraft() {},
     async submitDraft() { return true; },
     async addFileComment() { return true; },
-    async editComment() { return true; },
+    async editComment() { return true; }, async replyTo() { return true; },
     deleteComment, changeStatus,
   };
   render(<ReviewContext.Provider value={context}><CommentThread comments={context.comments} /></ReviewContext.Provider>);
@@ -83,7 +84,7 @@ it('shows agent answers on their own thread and lets the reviewer resolve or reo
     comments: [answered], replies: [{ id: 'reply', commentId: 'answer', batchId: 'batch', revisionId: 'revision', author: 'agent', text: 'Answer' }],
     draft: null, textDrafts: {}, openTextDraft() {}, setTextDraft() {}, cancelTextDraft() {},
     beginDraft() {}, setDraftText() {}, cancelDraft() {}, async submitDraft() { return true; },
-    async addFileComment() { return true; }, async editComment() { return true; }, async deleteComment() { return true; }, changeStatus,
+    async addFileComment() { return true; }, async editComment() { return true; }, async replyTo() { return true; }, async deleteComment() { return true; }, changeStatus,
   };
   render(<ReviewContext.Provider value={context}><CommentThread comments={[answered]} /></ReviewContext.Provider>);
   expect(screen.getByText('answered')).toBeTruthy();
@@ -104,4 +105,26 @@ it('names where each comment points and renders its text as Markdown', () => {
   const context = { textDrafts: {}, comments: [] } as unknown as ReviewCtx;
   render(<ReviewContext.Provider value={context}><CommentThread comments={[{ ...base, id: '1', scope: 'line', text: 'Use `x`', anchor }]} /></ReviewContext.Provider>);
   expect(document.querySelector('.comment .text code')?.textContent).toBe('x');
+});
+
+it('lets the reviewer reply to an agent answer and nests the reply under its parent', async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const answered: Comment = { id: 'answer', scope: 'overall', text: 'Question', status: 'answered', outdated: false, createdAt: '2026-01-01' };
+  const reply: Comment = { id: 'follow', scope: 'overall', text: 'Follow-up', status: 'open', outdated: false, createdAt: '2026-01-02', parentId: 'answer' };
+  const replyTo = vi.fn(async () => true);
+  const context: ReviewCtx = {
+    comments: [answered, reply], replies: [{ id: 'reply', commentId: 'answer', batchId: 'batch', revisionId: 'revision', author: 'agent', text: 'Answer' }],
+    draft: null, textDrafts: {}, openTextDraft() {}, setTextDraft() {}, cancelTextDraft() {},
+    beginDraft() {}, setDraftText() {}, cancelDraft() {}, async submitDraft() { return true; },
+    async addFileComment() { return true; }, async editComment() { return true; }, replyTo, async deleteComment() { return true; },
+    async changeStatus() { return true; },
+  };
+  const { container } = render(<ReviewContext.Provider value={context}><CommentThread comments={[answered, reply]} /></ReviewContext.Provider>);
+  expect(container.querySelectorAll('.reply-item')).toHaveLength(1);
+  expect(container.querySelector('.reply-item')?.textContent).toContain('Follow-up');
+  fireEvent.click(screen.getAllByRole('button', { name: 'Reply' })[0]);
+  fireEvent.input(screen.getByRole<HTMLTextAreaElement>('textbox'), { target: { value: 'Why?' } });
+  const submit = screen.getAllByRole('button', { name: 'Reply' }).find((b) => !b.closest('.reply-item'));
+  await act(async () => { fireEvent.click(submit!); });
+  expect(replyTo).toHaveBeenCalledWith(answered, 'Why?');
 });

@@ -1,3 +1,5 @@
+import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
 import { changesCommentStatus } from '../../../../domain/comment';
 import type { Comment } from '../../../../domain/types';
 import { useReview } from '../review-context';
@@ -15,10 +17,11 @@ export function commentPlace(c: Comment): string {
   return c.scope === 'overall' ? 'General' : '';
 }
 
-function CommentItem({ c }: { c: Comment }) {
+function CommentItem({ c, children }: { c: Comment; children?: ComponentChildren }) {
   const ctx = useReview();
   const key = `edit:${c.id}`;
   const editing = ctx.textDrafts[key];
+  const [replying, setReplying] = useState(false);
   const where = commentPlace(c);
   return (
     <div class={`comment ${c.status}${c.outdated ? ' outdated' : ''}`}>
@@ -29,6 +32,7 @@ function CommentItem({ c }: { c: Comment }) {
         {c.status === 'resolved' && <span class="badge">resolved</span>}
         {c.outdated && <span class="badge warn">outdated</span>}
         <span class="spacer" />
+        {!editing && !replying && <button onClick={() => setReplying(true)}>Reply</button>}
         {!editing && c.status === 'open' && <button onClick={() => { ctx.openTextDraft(key); ctx.setTextDraft(key, c.text); }}>Edit</button>}
         {changesCommentStatus(c.status, 'reopen') && <button onClick={() => ctx.changeStatus([c.id], 'reopen')}>Reopen</button>}
         {changesCommentStatus(c.status, 'resolve') && <button onClick={() => ctx.changeStatus([c.id], 'resolve')}>Resolve</button>}
@@ -45,21 +49,37 @@ function CommentItem({ c }: { c: Comment }) {
           }}
         />
       ) : (
-        <Markdown class="text md" text={c.text} />
+        <div class="question">
+          <span class="author-label">You</span>
+          <Markdown class="text md" text={c.text} />
+        </div>
       )}
       {ctx.replies?.filter((reply) => reply.commentId === c.id).map((reply) => (
-        <div class="agent-reply" key={reply.id}><strong>Agent</strong><Markdown class="text md" text={reply.text} /></div>
+        <div class="agent-reply" key={reply.id}><span class="author-label agent-label">Agent</span><Markdown class="text md" text={reply.text} /></div>
       ))}
+      {children}
+      {replying && (
+        <CommentBox
+          initial=""
+          submitLabel="Reply"
+          onCancel={() => setReplying(false)}
+          onSubmit={async (t) => {
+            if (await ctx.replyTo(c, t)) setReplying(false);
+          }}
+        />
+      )}
     </div>
   );
 }
 
+/** Each comment with its replies nested under it. A reply whose parent is not in this list shows at the top. */
 export function CommentThread({ comments }: { comments: Comment[] }) {
-  return (
-    <div class="thread">
-      {comments.map((c) => (
-        <CommentItem key={c.id} c={c} />
-      ))}
+  const present = new Set(comments.map((c) => c.id));
+  const roots = comments.filter((c) => !c.parentId || !present.has(c.parentId));
+  const render = (c: Comment, nested: boolean) => (
+    <div class={nested ? 'reply-item' : undefined} key={c.id}>
+      <CommentItem c={c}>{comments.filter((r) => r.parentId === c.id).map((r) => render(r, true))}</CommentItem>
     </div>
   );
+  return <div class="thread">{roots.map((c) => render(c, false))}</div>;
 }
