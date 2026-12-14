@@ -1,10 +1,8 @@
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import type { Branches, Query, RepoInfo } from '../../../../application/review-model';
+import { Dropdown, type DropdownGroup } from './Dropdown';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
-
-/** The value of the repository menu's last choice, which adds a repository instead of switching. */
-const ADD = '';
 
 function AddRepoDialog(props: { onAdd: (path: string) => Promise<boolean>; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -46,32 +44,52 @@ export function Toolbar(props: {
   branch?: string;
   query: Query;
   branches: Branches | null;
+  recentBases?: string[];
+  baseTriggerRef?: { current: HTMLButtonElement | null };
   onRepo: (id: string) => void;
   onQuery: (q: Query) => void;
   onAddRepo: (path: string) => Promise<boolean>;
   onRefresh: () => void;
 }) {
-  const { repos, repoId, query, branches } = props;
+  const { repos, repoId, query, branches, recentBases = [] } = props;
   const [adding, setAdding] = useState(false);
-  const bases = branches ? [...branches.local, ...branches.remote] : [];
+
+  const repoGroups: DropdownGroup[] = useMemo(
+    () => [{ options: repos.map((r) => ({ value: r.id, label: r.name, hint: r.path })) }],
+    [repos],
+  );
+
+  const baseGroups: DropdownGroup[] = useMemo(() => {
+    if (!branches) return [];
+    const all = new Set([...branches.local, ...branches.remote]);
+    const recent = recentBases.filter((b) => all.has(b));
+    const badge = (b: string) => (b === branches.defaultBase ? 'default' : undefined);
+    const groups: DropdownGroup[] = [];
+    if (recent.length > 0) {
+      groups.push({ label: 'Recent', options: recent.map((b) => ({ value: b, label: b, badge: badge(b) })) });
+    }
+    if (branches.local.length > 0) {
+      groups.push({ label: 'Local', options: branches.local.map((b) => ({ value: b, label: b, badge: badge(b) })) });
+    }
+    if (branches.remote.length > 0) {
+      groups.push({ label: 'Remote', options: branches.remote.map((b) => ({ value: b, label: b, badge: badge(b) })) });
+    }
+    return groups;
+  }, [branches, recentBases]);
+
   return (
     <>
       <span class="repo-picker">
-        <select
-          aria-label="Repo"
-          value={repoId ?? ADD}
-          onChange={(e) => {
-            const select = e.target as HTMLSelectElement;
-            if (select.value !== ADD) return props.onRepo(select.value);
-            select.value = repoId ?? ADD;
-            setAdding(true);
-          }}
-        >
-          {repos.map((r) => (
-            <option key={r.id} value={r.id}>{r.name}</option>
-          ))}
-          <option value={ADD}>Add repository…</option>
-        </select>
+        <Dropdown
+          label="Repo"
+          value={repoId ?? ''}
+          placeholder="Add repository…"
+          groups={repoGroups}
+          searchable={repos.length > 5}
+          searchPlaceholder="Filter repositories…"
+          onChange={props.onRepo}
+          footerAction={{ label: '+ Add repository…', onClick: () => setAdding(true) }}
+        />
         {props.branch && <span class="branch" title="Current branch">{props.branch}</span>}
       </span>
       <div class="seg" role="group" aria-label="Compare">
@@ -86,11 +104,16 @@ export function Toolbar(props: {
         </button>
       </div>
       {query.mode === 'branch' && (
-        <select aria-label="Base" value={query.base ?? ''} onChange={(e) => props.onQuery({ mode: 'branch', base: (e.target as HTMLSelectElement).value })}>
-          {bases.map((b) => (
-            <option key={b} value={b}>{b}</option>
-          ))}
-        </select>
+        <Dropdown
+          label="Base"
+          value={query.base ?? ''}
+          placeholder="Pick base…"
+          groups={baseGroups}
+          searchable
+          searchPlaceholder="Filter branches…"
+          triggerRef={props.baseTriggerRef}
+          onChange={(base) => props.onQuery({ mode: 'branch', base })}
+        />
       )}
       <button class="icon-button" aria-label="Refresh" title="Refresh the diff (r)" onClick={props.onRefresh}>
         <Icon name="refresh" />

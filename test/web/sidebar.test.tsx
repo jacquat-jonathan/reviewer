@@ -76,3 +76,49 @@ it('marks the file being read as the page scrolls', async () => {
   expect(screen.getByText('a.ts').closest('a')?.hasAttribute('aria-current')).toBe(false);
   vi.unstubAllGlobals();
 });
+
+it('renders collapsible tree mode with Alt-click recursive collapse, filter auto-expand, and mode toggle', () => {
+  const onMode = vi.fn();
+  const files = [f('src/a/one.ts'), f('src/b/two.ts'), f('README.md')];
+  render(
+    <FileList
+      files={files}
+      comments={[{ id: 'c1', scope: 'file', path: 'src/a/one.ts', text: 'hi', status: 'open', outdated: false, createdAt: '2026-01-01T00:00:00Z' }]}
+      viewed={{ 'src/a/one.ts': 'h' }}
+      onViewed={vi.fn()}
+      mode="tree"
+      onModeChange={onMode}
+    />,
+  );
+  const srcBtn = screen.getByRole('button', { name: /src/ });
+  expect(srcBtn.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(srcBtn, { altKey: true });
+  expect(srcBtn.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByText('one.ts')).toBeNull();
+
+  // Filtering auto-expands matching folders
+  fireEvent.input(screen.getByRole('searchbox', { name: 'Filter files' }), { target: { value: 'one' } });
+  expect(screen.getByText('one.ts')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'List' }));
+  expect(onMode).toHaveBeenCalledWith('flat');
+});
+
+it('resizes sidebar via drag, double-click reset, and keyboard', () => {
+  const onWidth = vi.fn();
+  render(<FileList files={[f('a.ts')]} comments={[]} viewed={{}} onViewed={vi.fn()} sidebarWidth={300} onSidebarWidth={onWidth} />);
+  const sep = screen.getByRole('separator', { name: 'Resize sidebar' });
+  fireEvent.pointerDown(sep, { pointerId: 1 });
+  fireEvent.pointerMove(sep, { clientX: 380 });
+  fireEvent.pointerUp(sep, { pointerId: 1 });
+  expect(onWidth).toHaveBeenCalledWith(380);
+
+  fireEvent.keyDown(sep, { key: 'ArrowRight' });
+  expect(onWidth).toHaveBeenCalledWith(316);
+  fireEvent.keyDown(sep, { key: 'ArrowLeft' });
+  expect(onWidth).toHaveBeenCalledWith(284);
+  fireEvent.keyDown(sep, { key: 'Home' });
+  expect(onWidth).toHaveBeenCalledWith(300);
+  fireEvent.doubleClick(sep);
+  expect(onWidth).toHaveBeenLastCalledWith(300);
+});

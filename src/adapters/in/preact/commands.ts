@@ -32,6 +32,8 @@ export type CommandDeps = {
   openShortcuts: () => void;
   openPalette: () => void;
   toggleLayout: () => void;
+  toggleSidebar?: () => void;
+  pickBase?: (() => void) | null;
   refresh: () => void;
 };
 
@@ -70,6 +72,8 @@ export function buildCommands(d: CommandDeps): Command[] {
     },
     { id: 'refresh', title: 'Refresh the diff', group: 'Review', key: 'r', enabled: true, run: d.refresh },
     { id: 'toggle-layout', title: 'Switch between unified and split', group: 'View', key: 'l', enabled: true, run: d.toggleLayout },
+    ...(d.toggleSidebar ? [{ id: 'toggle-sidebar', title: 'Show / hide the file sidebar', group: 'View' as const, key: '[', enabled: true, run: d.toggleSidebar }] : []),
+    ...(d.pickBase !== undefined ? [{ id: 'pick-base', title: 'Pick base branch', group: 'Navigate' as const, key: 'b', enabled: !!d.pickBase, run: () => d.pickBase?.() }] : []),
     { id: 'settings', title: 'Open settings', group: 'View', key: ',', enabled: true, run: d.openSettings },
     { id: 'shortcuts', title: 'Show keyboard shortcuts', group: 'View', key: '?', enabled: true, run: d.openShortcuts },
     { id: 'palette', title: 'Open the command palette', group: 'View', key: 'k', mod: true, enabled: true, run: d.openPalette },

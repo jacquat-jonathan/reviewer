@@ -19,6 +19,7 @@
     "src/adapters/in/preact/components/DiffView.tsx",
     "src/adapters/in/preact/components/FileFrame.tsx",
     "src/adapters/in/preact/components/FileList.tsx",
+    "src/adapters/in/preact/fileTree.ts",
     "src/adapters/in/preact/components/LazyBody.tsx",
     "src/adapters/in/preact/components/SplitFile.tsx",
     "src/adapters/in/preact/components/UnifiedFile.tsx",
@@ -51,6 +52,7 @@
     "src/application/session.ts",
     "src/adapters/in/preact/view-model.ts",
     "src/adapters/in/preact/components/Toolbar.tsx",
+    "src/adapters/in/preact/components/Dropdown.tsx",
     "src/adapters/in/preact/components/Icon.tsx"
   ],
   "agentReview": [

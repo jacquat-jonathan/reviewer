@@ -2,6 +2,22 @@ import { useEffect, useState } from 'preact/hooks';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 export type Layout = 'unified' | 'split';
+export type FileListMode = 'tree' | 'flat';
+
+export const SIDEBAR_MIN = 200;
+export const SIDEBAR_MAX = 600;
+export const SIDEBAR_DEFAULT = 300;
+export const MAX_RECENT_BASES = 5;
+
+export function clampSidebarWidth(width: number, viewportWidth?: number): number {
+  const max = viewportWidth ? Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, Math.floor(viewportWidth * 0.5))) : SIDEBAR_MAX;
+  return Math.max(SIDEBAR_MIN, Math.min(max, Math.round(width)));
+}
+
+export function recordRecentBase(recent: string[], base: string): string[] {
+  if (!base) return recent;
+  return [base, ...recent.filter((b) => b !== base)].slice(0, MAX_RECENT_BASES);
+}
 
 export type Settings = {
   theme: ThemeChoice;
@@ -14,6 +30,14 @@ export type Settings = {
   collapseViewed: boolean;
   /** Leave viewed files out of the sidebar. */
   hideViewed: boolean;
+  /** Width of the file sidebar in pixels. */
+  sidebarWidth: number;
+  /** Hide the file sidebar completely. */
+  sidebarCollapsed: boolean;
+  /** Show files as a nested tree or a flat folder-grouped list. */
+  fileListMode: FileListMode;
+  /** Recently picked base branches. */
+  recentBases: string[];
   /** Added before and after every prompt. */
   promptBefore: string;
   promptAfter: string;
@@ -33,6 +57,10 @@ export const DEFAULT_SETTINGS: Settings = {
   highlight: true,
   collapseViewed: true,
   hideViewed: false,
+  sidebarWidth: SIDEBAR_DEFAULT,
+  sidebarCollapsed: false,
+  fileListMode: 'tree',
+  recentBases: [],
   promptBefore: '',
   promptAfter: '',
   promptCode: true,
@@ -56,6 +84,11 @@ const oneOf = <T>(value: unknown, allowed: readonly T[], fallback: T): T =>
 const bool = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
 const text = (value: unknown, fallback: string) => (typeof value === 'string' ? value : fallback);
 
+const numberIn = (value: unknown, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value) ? clampSidebarWidth(value) : fallback;
+const stringList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string' && x.length > 0).slice(0, MAX_RECENT_BASES) : [];
+
 export const promptOptions = (s: Settings) => ({ before: s.promptBefore, after: s.promptAfter, includeCode: s.promptCode });
 
 /** Saved settings, each one checked on its own so a bad or missing value falls back to its default.
@@ -78,6 +111,10 @@ export function loadSettings(): Settings {
     highlight: bool(saved.highlight, d.highlight),
     collapseViewed: bool(saved.collapseViewed, d.collapseViewed),
     hideViewed: bool(saved.hideViewed, d.hideViewed),
+    sidebarWidth: numberIn(saved.sidebarWidth, d.sidebarWidth),
+    sidebarCollapsed: bool(saved.sidebarCollapsed, d.sidebarCollapsed),
+    fileListMode: oneOf(saved.fileListMode, ['tree', 'flat'] as const, d.fileListMode),
+    recentBases: stringList(saved.recentBases),
     promptBefore: text(saved.promptBefore, d.promptBefore),
     promptAfter: text(saved.promptAfter, d.promptAfter),
     promptCode: bool(saved.promptCode, d.promptCode),
@@ -107,8 +144,10 @@ export function applySettings(settings: Settings, root: HTMLElement = document.d
   root.dataset.theme = resolvedTheme(settings.theme);
   root.dataset.wrap = settings.wrap ? 'on' : 'off';
   root.dataset.highlight = settings.highlight ? 'on' : 'off';
+  root.dataset.sidebar = settings.sidebarCollapsed ? 'collapsed' : 'open';
   root.style.setProperty('--code-size', `${settings.fontSize}px`);
   root.style.setProperty('--tab-size', String(settings.tabSize));
+  root.style.setProperty('--sidebar-w', `${clampSidebarWidth(settings.sidebarWidth)}px`);
 }
 
 export function useSettings(): [Settings, (change: Partial<Settings>) => void] {

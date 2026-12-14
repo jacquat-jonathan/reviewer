@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Comment, FileDiff } from '../../../../domain/types';
 import { currentFileSection, fileIndex } from '../navigation';
+import { buildFileTree, collectFolderPaths, type FolderNode, type TreeItem, type TreeNode } from '../fileTree';
+import { clampSidebarWidth, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type FileListMode } from '../settings';
 import { Icon } from './Icon';
 
 function countFor(path: string, comments: Comment[]): number {
@@ -55,6 +57,106 @@ function useCurrentFile(files: FileDiff[]): number | null {
   return current;
 }
 
+function FileRow(props: {
+  item: TreeItem;
+  commentCount: number;
+  isCurrent: boolean;
+  locked?: boolean;
+  onViewed: (file: FileDiff, viewed: boolean) => void;
+}) {
+  const { item: { f, i, isViewed }, commentCount, isCurrent, locked, onViewed } = props;
+  return (
+    <div class={`file-item${isViewed ? ' viewed' : ''}${isCurrent ? ' current' : ''}`}>
+      <input
+        type="checkbox"
+        checked={isViewed}
+        disabled={locked}
+        title="Mark as viewed"
+        onChange={(e) => onViewed(f, (e.target as HTMLInputElement).checked)}
+      />
+      <a href={`#file-${i}`} aria-current={isCurrent ? 'location' : undefined}>
+        <span class={`status status-${f.status}`} title={statusTitle(f)}>{STATUS[f.status]}</span>
+        <span class="name">{f.path.slice(f.path.lastIndexOf('/') + 1)}</span>
+        <span class="counts">
+          <span class="plus">+{f.added}</span> <span class="minus">−{f.removed}</span>
+        </span>
+        {commentCount > 0 && (
+          <span class="comment-count" title={`${commentCount} comment${commentCount === 1 ? '' : 's'}`}>
+            <Icon name="comment" size={12} />{commentCount}
+          </span>
+        )}
+      </a>
+    </div>
+  );
+}
+
+function TreeNodes(props: {
+  nodes: TreeNode[];
+  collapsed: Set<string>;
+  forceExpanded: boolean;
+  onToggleFolder: (folder: FolderNode, recursive: boolean) => void;
+  current: number | null;
+  locked?: boolean;
+  onViewed: (file: FileDiff, viewed: boolean) => void;
+}) {
+  const { nodes, collapsed, forceExpanded, onToggleFolder, current, locked, onViewed } = props;
+  return (
+    <>
+      {nodes.map((node) => {
+        if (node.kind === 'file') {
+          return (
+            <FileRow
+              key={node.item.f.path}
+              item={node.item}
+              commentCount={node.commentCount}
+              isCurrent={current === node.item.i}
+              locked={locked}
+              onViewed={onViewed}
+            />
+          );
+        }
+        const isCollapsed = !forceExpanded && collapsed.has(node.path);
+        return (
+          <div key={node.path} class="file-tree-branch">
+            <button
+              type="button"
+              class={`file-tree-folder${isCollapsed ? ' collapsed' : ''}`}
+              aria-expanded={!isCollapsed}
+              title={`${node.path} (Alt-click to toggle all nested folders)`}
+              onClick={(e) => onToggleFolder(node, e.altKey)}
+            >
+              <Icon name="chevron" size={12} />
+              <Icon name="folder" size={14} />
+              <span class="file-tree-folder-name">{node.name}</span>
+              <span class="file-tree-folder-meta">
+                {node.viewedCount}/{node.fileCount}
+              </span>
+              {node.commentCount > 0 && (
+                <span class="comment-count" title={`${node.commentCount} comment${node.commentCount === 1 ? '' : 's'}`}>
+                  <Icon name="comment" size={11} />{node.commentCount}
+                </span>
+              )}
+            </button>
+            {!isCollapsed && (
+              <div class="file-tree-children">
+                <TreeNodes
+                  nodes={node.children}
+                  collapsed={collapsed}
+                  forceExpanded={forceExpanded}
+                  onToggleFolder={onToggleFolder}
+                  current={current}
+                  locked={locked}
+                  onViewed={onViewed}
+                />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 export function FileList(props: {
   files: FileDiff[];
   comments: Comment[];
@@ -64,20 +166,64 @@ export function FileList(props: {
   onHideViewed?: (hide: boolean) => void;
   showResolved?: boolean;
   onShowResolved?: (show: boolean) => void;
+  mode?: FileListMode;
+  onModeChange?: (mode: FileListMode) => void;
+  sidebarWidth?: number;
+  onSidebarWidth?: (width: number) => void;
   /** A closed review: files can no longer be marked as viewed. */
   locked?: boolean;
 }) {
-  const { files, comments, viewed, hideViewed = false } = props;
+  const { files, comments, viewed, hideViewed = false, mode = 'flat', sidebarWidth = SIDEBAR_DEFAULT } = props;
   const [filter, setFilter] = useState('');
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const draggingRef = useRef(false);
   const current = useCurrentFile(files);
   const done = files.filter((f) => viewed[f.path] === f.hash).length;
+  const trimmedFilter = filter.trim();
+
   // Keep each file's index in the whole list: the links point at the diff's #file-<index>.
-  const shown = files
-    .map((f, i) => ({ f, i, isViewed: viewed[f.path] === f.hash }))
-    .filter(({ f, isViewed }) => !(hideViewed && isViewed) && matchesFilter(f.path, filter.trim()));
+  const shown = useMemo(
+    () =>
+      files
+        .map((f, i) => ({ f, i, isViewed: viewed[f.path] === f.hash }))
+        .filter(({ f, isViewed }) => !(hideViewed && isViewed) && matchesFilter(f.path, trimmedFilter)),
+    [files, viewed, hideViewed, trimmedFilter],
+  );
+
+  const commentCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const { f } of shown) map[f.path] = countFor(f.path, comments);
+    return map;
+  }, [shown, comments]);
+
+  const tree = useMemo(() => (mode === 'tree' ? buildFileTree(shown, commentCounts) : []), [mode, shown, commentCounts]);
+
+  const toggleFolder = (folder: FolderNode, recursive: boolean) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      const shouldCollapse = !prev.has(folder.path);
+      const targets = recursive ? [folder.path, ...collectFolderPaths(folder.children)] : [folder.path];
+      for (const path of targets) {
+        if (shouldCollapse) next.add(path);
+        else next.delete(path);
+      }
+      return next;
+    });
+  };
+
+  const applyWidth = (w: number) => props.onSidebarWidth?.(clampSidebarWidth(w, window.innerWidth));
+
   return (
     <nav class="sidebar">
-      <h3>{files.length} changed file{files.length === 1 ? '' : 's'}</h3>
+      <div class="sidebar-head">
+        <h3>{files.length} changed file{files.length === 1 ? '' : 's'}</h3>
+        {props.onModeChange && (
+          <div class="seg sidebar-mode" role="group" aria-label="File list view">
+            <button type="button" class={mode === 'tree' ? 'on' : ''} onClick={() => props.onModeChange!('tree')}>Tree</button>
+            <button type="button" class={mode === 'flat' ? 'on' : ''} onClick={() => props.onModeChange!('flat')}>List</button>
+          </div>
+        )}
+      </div>
       <div class="progress-row">
         <div class="progress" role="progressbar" aria-label="Viewed files" aria-valuemin={0} aria-valuemax={files.length} aria-valuenow={done}>
           <div class="progress-fill" style={{ width: `${files.length ? Math.round((done / files.length) * 100) : 0}%` }} />
@@ -112,35 +258,67 @@ export function FileList(props: {
         )}
       </div>
       {shown.length === 0 && files.length > 0 && (
-        <div class="file-filter-empty">{filter.trim() ? 'No files match.' : 'All files viewed.'}</div>
+        <div class="file-filter-empty">{trimmedFilter ? 'No files match.' : 'All files viewed.'}</div>
       )}
-      {groupByFolder(shown).map(({ folder, items }) => (
-        <div key={folder} class="file-folder">
-          {folder && <div class="file-group" title={folder}><Icon name="folder" size={14} />{folder}</div>}
-          {items.map(({ f, i, isViewed }) => {
-            const n = countFor(f.path, comments);
-            return (
-              <div key={f.path} class={`file-item${isViewed ? ' viewed' : ''}${current === i ? ' current' : ''}`}>
-                <input
-                  type="checkbox"
-                  checked={isViewed}
-                  disabled={props.locked}
-                  title="Mark as viewed"
-                  onChange={(e) => props.onViewed(f, (e.target as HTMLInputElement).checked)}
-                />
-                <a href={`#file-${i}`} aria-current={current === i ? 'location' : undefined}>
-                  <span class={`status status-${f.status}`} title={statusTitle(f)}>{STATUS[f.status]}</span>
-                  <span class="name">{f.path.slice(f.path.lastIndexOf('/') + 1)}</span>
-                  <span class="counts">
-                    <span class="plus">+{f.added}</span> <span class="minus">−{f.removed}</span>
-                  </span>
-                  {n > 0 && <span class="comment-count" title={`${n} comment${n === 1 ? '' : 's'}`}><Icon name="comment" size={12} />{n}</span>}
-                </a>
-              </div>
-            );
-          })}
+      {mode === 'tree' ? (
+        <div class="file-tree">
+          <TreeNodes
+            nodes={tree}
+            collapsed={collapsed}
+            forceExpanded={trimmedFilter.length > 0}
+            onToggleFolder={toggleFolder}
+            current={current}
+            locked={props.locked}
+            onViewed={props.onViewed}
+          />
         </div>
-      ))}
+      ) : (
+        groupByFolder(shown).map(({ folder, items }) => (
+          <div key={folder} class="file-folder">
+            {folder && <div class="file-group" title={folder}><Icon name="folder" size={14} />{folder}</div>}
+            {items.map((item) => (
+              <FileRow
+                key={item.f.path}
+                item={item}
+                commentCount={commentCounts[item.f.path] ?? 0}
+                isCurrent={current === item.i}
+                locked={props.locked}
+                onViewed={props.onViewed}
+              />
+            ))}
+          </div>
+        ))
+      )}
+      {props.onSidebarWidth && (
+        <div
+          class="sidebar-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          aria-valuemin={SIDEBAR_MIN}
+          aria-valuemax={SIDEBAR_MAX}
+          aria-valuenow={sidebarWidth}
+          tabIndex={0}
+          title="Drag to resize sidebar (double-click to reset)"
+          onDblClick={() => applyWidth(SIDEBAR_DEFAULT)}
+          onPointerDown={(e) => {
+            draggingRef.current = true;
+            (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (draggingRef.current) applyWidth(e.clientX);
+          }}
+          onPointerUp={(e) => {
+            draggingRef.current = false;
+            (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft') { e.preventDefault(); applyWidth(sidebarWidth - 16); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); applyWidth(sidebarWidth + 16); }
+            else if (e.key === 'Home') { e.preventDefault(); applyWidth(SIDEBAR_DEFAULT); }
+          }}
+        />
+      )}
     </nav>
   );
 }
