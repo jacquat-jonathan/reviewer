@@ -3,7 +3,7 @@ import {
   type AgentFeedback, type AgentReplyInput, type ReviewSession, type Revision,
 } from '../domain/agent-review';
 import { currentViewed } from '../domain/viewed';
-import { createComment, type CommentCommand, type CommentInput } from '../domain/comment';
+import { createComment, threadBefore, type CommentCommand, type CommentInput } from '../domain/comment';
 import type { Comment, FileDiff } from '../domain/types';
 
 export type AgentWait =
@@ -78,7 +78,14 @@ export function createAgentReviews(dependencies: Dependencies) {
       }
       return {
         kind: 'batch', reviewId: id,
-        batch: { id: batch.id, revisionId: batch.revisionId, comments: batch.comments },
+        batch: {
+          id: batch.id, revisionId: batch.revisionId,
+          // A reply alone does not say what it answers: the agent gets the thread before it.
+          comments: batch.comments.map(comment => {
+            const thread = threadBefore(comment, review.comments, review.replies);
+            return thread.length ? { ...comment, thread } : comment;
+          }),
+        },
       };
     });
   }

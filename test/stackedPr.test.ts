@@ -119,6 +119,10 @@ describe('stacked PR support', () => {
       { repoName: 'demo', mode: 'uncommitted', head: 'feat/2-api' },
       [{ id: '1', scope: 'overall', text: 'Check error handling', status: 'open', outdated: false, createdAt: '2026-01-01' }],
     );
-    expect(uncommittedPrompt).toContain('uncommitted changes against stack layer feat/2-api');
+    expect(uncommittedPrompt).toContain('working tree against stack layer feat/2-api (its uncommitted changes and every commit since that layer)');
+
+    // Against a layer, the working tree review is kept apart from the one against HEAD.
+    expect(storeKey({ mode: 'uncommitted', head: 'feat/2-api' })).toBe('uncommitted:feat/2-api');
+    expect(storeKey({ mode: 'uncommitted' })).toBe('uncommitted');
   });
 });

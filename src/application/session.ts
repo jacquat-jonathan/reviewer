@@ -390,8 +390,14 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     },
     addComment,
     /** A reply continues a thread: same location as its parent, sent in the next batch. */
-    replyTo: (parent: Comment, text: string) =>
-      addComment({ scope: parent.scope, text, anchor: parent.anchor, path: parent.path, parentId: parent.id }),
+    replyTo: async (parent: Comment, text: string) => {
+      const key = `reply:${parent.id}`;
+      const replying = state.textDrafts[key];
+      const context = currentKey;
+      const ok = await addComment({ scope: parent.scope, text, anchor: parent.anchor, path: parent.path, parentId: parent.id });
+      if (ok) clearSavedText(context, key, replying);
+      return ok;
+    },
     editComment: async (id: string, text: string) => {
       const key = `edit:${id}`;
       const editing = state.textDrafts[key];

@@ -119,10 +119,14 @@ it('lets the reviewer reply to an agent answer and nests the reply under its par
     async addFileComment() { return true; }, async editComment() { return true; }, replyTo, async deleteComment() { return true; },
     async changeStatus() { return true; },
   };
-  const { container } = render(<ReviewContext.Provider value={context}><CommentThread comments={[answered, reply]} /></ReviewContext.Provider>);
-  expect(container.querySelectorAll('.reply-item')).toHaveLength(1);
-  expect(container.querySelector('.reply-item')?.textContent).toContain('Follow-up');
+  const openTextDraft = vi.fn();
+  const view = render(<ReviewContext.Provider value={{ ...context, openTextDraft }}><CommentThread comments={[answered, reply]} /></ReviewContext.Provider>);
+  expect(view.container.querySelectorAll('.reply-item')).toHaveLength(1);
+  expect(view.container.querySelector('.reply-item')?.textContent).toContain('Follow-up');
+  // The reply text is a session draft, kept like the others when the review changes.
   fireEvent.click(screen.getAllByRole('button', { name: 'Reply' })[0]);
+  expect(openTextDraft).toHaveBeenCalledWith('reply:answer');
+  view.rerender(<ReviewContext.Provider value={{ ...context, textDrafts: { 'reply:answer': { text: '' } } }}><CommentThread comments={[answered, reply]} /></ReviewContext.Provider>);
   fireEvent.input(screen.getByRole<HTMLTextAreaElement>('textbox'), { target: { value: 'Why?' } });
   const submit = screen.getAllByRole('button', { name: 'Reply' }).find((b) => !b.closest('.reply-item'));
   await act(async () => { fireEvent.click(submit!); });

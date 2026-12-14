@@ -24,6 +24,28 @@ export function createComment(input: CommentInput, identity: Pick<Comment, 'id' 
   return { ...input, ...identity, status: 'open', outdated: false };
 }
 
+export type ThreadEntry = { author: 'reviewer' | 'agent'; text: string };
+
+/** What came before a reply in its thread, oldest first: each earlier comment, then the agent's answers to it. */
+export function threadBefore(
+  comment: Comment,
+  comments: Comment[],
+  answers: { commentId: string; text: string }[] = [],
+): ThreadEntry[] {
+  const byId = new Map(comments.map((c) => [c.id, c]));
+  const chain: Comment[] = [];
+  const seen = new Set([comment.id]);
+  for (let parent = comment.parentId ? byId.get(comment.parentId) : undefined; parent && !seen.has(parent.id);
+    parent = parent.parentId ? byId.get(parent.parentId) : undefined) {
+    seen.add(parent.id);
+    chain.unshift(parent);
+  }
+  return chain.flatMap((c) => [
+    { author: 'reviewer' as const, text: c.text },
+    ...answers.filter((a) => a.commentId === c.id).map((a) => ({ author: 'agent' as const, text: a.text })),
+  ]);
+}
+
 export function changesCommentStatus(status: CommentStatus, action: CommentStatusAction): boolean {
   return statusTransitions[status][action] !== status;
 }

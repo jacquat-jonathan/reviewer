@@ -1,5 +1,5 @@
 import type { Comment, Mode } from './types';
-import { changesCommentStatus } from './comment';
+import { changesCommentStatus, threadBefore } from './comment';
 
 export type PromptContext = { repoName: string; mode: Mode; base?: string; head?: string; branch?: string };
 
@@ -21,7 +21,7 @@ function fenced(code: string[]): string {
 
 function describeMode(ctx: PromptContext): string {
   if (ctx.mode === 'uncommitted') {
-    return ctx.head ? `uncommitted changes against stack layer ${ctx.head}` : 'uncommitted changes against HEAD';
+    return ctx.head ? `working tree against stack layer ${ctx.head} (its uncommitted changes and every commit since that layer)` : 'uncommitted changes against HEAD';
   }
   if (ctx.head) return `stack layer ${ctx.head} (base: ${ctx.base ?? 'its base'})`;
   return `branch ${ctx.branch ?? '(current)'} against ${ctx.base ?? 'its base'}`;
@@ -45,11 +45,18 @@ export function buildPrompt(ctx: PromptContext, comments: Comment[], options: Pr
     `Please address the following review comments on the ${describeMode(ctx)} in ${ctx.repoName}.`,
   );
 
+  // A reply carries what it answers: the earlier comments of its thread may not be open, so they are not in the prompt.
+  const say = (c: Comment) => {
+    const thread = threadBefore(c, comments);
+    if (thread.length === 0) return c.text;
+    return `${c.text}\n(In reply to: ${thread.map((entry) => `"${entry.text}"`).join(', then ')})`;
+  };
+
   const overall = open.filter((c) => c.scope === 'overall');
-  if (overall.length) parts.push(['## General', ...overall.map((c) => `- ${c.text}`)].join('\n'));
+  if (overall.length) parts.push(['## General', ...overall.map((c) => `- ${say(c)}`)].join('\n'));
 
   const unplaced = open.filter((c) => c.scope === 'line' && !c.anchor);
-  if (unplaced.length) parts.push(['## Unplaced line comments', ...unplaced.map((c) => `- ${c.text}`)].join('\n'));
+  if (unplaced.length) parts.push(['## Unplaced line comments', ...unplaced.map((c) => `- ${say(c)}`)].join('\n'));
 
   const byFile = new Map<string, Comment[]>();
   for (const c of open) {
@@ -60,14 +67,14 @@ export function buildPrompt(ctx: PromptContext, comments: Comment[], options: Pr
   }
   for (const [path, list] of byFile) {
     const blocks = [...list.filter((c) => c.scope === 'file'), ...list.filter((c) => c.scope === 'line')].map((c) => {
-      if (c.scope === 'file') return `Whole file:\nComment: ${c.text}`;
+      if (c.scope === 'file') return `Whole file:\nComment: ${say(c)}`;
       const a = c.anchor!;
       const range = a.startLine === a.endLine ? `Line ${a.startLine}` : `Lines ${a.startLine}-${a.endLine}`;
       const note = c.outdated
         ? `Outdated: the code${includeCode ? ' below' : ''} may have moved or changed since this comment was written.\n`
         : '';
       const code = includeCode ? `${fenced(a.code)}\n` : '';
-      return `${range} (${a.side}):\n${note}${code}Comment: ${c.text}`;
+      return `${range} (${a.side}):\n${note}${code}Comment: ${say(c)}`;
     });
     parts.push([`## ${path}`, ...blocks].join('\n\n'));
   }

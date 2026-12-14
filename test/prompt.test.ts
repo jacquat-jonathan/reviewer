@@ -79,3 +79,11 @@ describe('buildPrompt', () => {
     expect(buildPrompt(ctx, [], { before: 'b', after: 'a' })).toBe('');
   });
 });
+
+it('quotes what a reply answers, since its parent is no longer open', () => {
+  const asked = { id: 'q', scope: 'overall' as const, text: 'Why this name?', status: 'answered' as const, outdated: false, createdAt: '2026-01-01' };
+  const reply = { ...asked, id: 'r', text: 'Which API?', status: 'open' as const, parentId: 'q' };
+  const text = buildPrompt({ repoName: 'demo', mode: 'uncommitted' }, [asked, reply]);
+  expect(text).toContain('- Which API?\n(In reply to: "Why this name?")');
+  expect(text).not.toContain('- Why this name?');
+});
