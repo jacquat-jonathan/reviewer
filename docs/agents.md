@@ -16,7 +16,7 @@ When connected via `review mcp`, the agent gets three tools:
 | Tool | Purpose |
 |---|---|
 | `start_review({ path? })` | Starts a live review on the repo and returns `{ reviewId, url }`. |
-| `wait_for_feedback({ reviewId })` | Waits until you click **Send to agent** (returns the full batched comments inline) or close the review. |
+| `wait_for_feedback({ reviewId, timeoutSeconds? })` | Waits until you click **Send to agent** (returns the full batched comments inline) or close the review. After `timeoutSeconds` (default 50, so it fits within MCP clients' tool call limits) it returns `{ kind: "pending" }`, and the agent calls it again. |
 | `submit_replies({ reviewId, batchId, replies })` | Captures the updated diff and posts per-thread replies inline. |
 
 ---

@@ -216,12 +216,19 @@ export function createSession(client: SessionClient, options: SessionOptions = {
       return false;
     }
   };
-  const agentAction = async (action: () => Promise<unknown>) => {
-    if (!options.agent || disposed || state.agentBusy) return;
+  /** Resolves true when the action itself succeeded; a failure is shown as the agent error. */
+  const agentAction = async (action: () => Promise<unknown>): Promise<boolean> => {
+    if (!options.agent || disposed || state.agentBusy) return false;
     publish({ agentBusy: true });
     try {
       await action();
-      if (disposed) return;
+    } catch (error) {
+      agentErrorKind = 'action';
+      publish({ agentError: message(error), agentBusy: false });
+      return false;
+    }
+    try {
+      if (disposed) return true;
       const inspected = await inspectAgent();
       await load();
       if (inspected) {
@@ -234,6 +241,7 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     } finally {
       publish({ agentBusy: false });
     }
+    return true;
   };
   const promptNow = (options?: PromptOptions): { ids: string[]; text: string } | null => {
     const { data, repos, repoId, query } = state;

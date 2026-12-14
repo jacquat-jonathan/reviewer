@@ -11,7 +11,8 @@ function commentGroup(c: Comment): string {
 export function SendBatchDialog(props: {
   comments: Comment[];
   busy?: boolean;
-  onSend: (ids: string[]) => Promise<void> | void;
+  /** Resolves false when sending failed: the dialog then stays open with its selection. */
+  onSend: (ids: string[]) => Promise<boolean | void> | boolean | void;
   onClose: () => void;
 }) {
   const { comments, busy = false, onSend, onClose } = props;
@@ -52,7 +53,9 @@ export function SendBatchDialog(props: {
             disabled={busy || count === 0}
             onClick={() => {
               const ids = comments.filter((c) => selected.has(c.id)).map((c) => c.id);
-              void Promise.resolve(onSend(ids)).then(() => onClose());
+              void Promise.resolve(onSend(ids)).then((sent) => {
+                if (sent !== false) onClose();
+              });
             }}
           >
             Send batch ({count})
