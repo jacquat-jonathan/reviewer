@@ -110,8 +110,10 @@ async function revCount(repo: string, from: string, to: string): Promise<number>
   return Number.parseInt(out, 10) || 0;
 }
 
-/** Detect a linear stack of local branches passing through HEAD above defaultBase. */
-export async function detectStack(repo: string, local: string[], defaultBase: string | null): Promise<StackLayer[]> {
+/** Detect a linear stack of local branches passing through HEAD above defaultBase.
+ * Layers below HEAD are branches on HEAD's first-parent line, so a branch merged in from the side is not one;
+ * layers above are branches that contain HEAD, kept while they form one chain. Branches on the same commit count once. */
+export async function detectStack(repo: string, defaultBase: string | null): Promise<StackLayer[]> {
   if (!defaultBase) return [];
   const headBranch = await currentBranch(repo);
   if (headBranch === 'HEAD' || headBranch === defaultBase) return [];
@@ -121,24 +123,35 @@ export async function detectStack(repo: string, local: string[], defaultBase: st
   } catch {
     return [];
   }
-  const headSha = (await run(repo, ['rev-parse', 'HEAD'])).stdout.trim();
-  if (trunkBase === headSha) return [];
+  const lines = (out: string) => out.split('\n').filter(Boolean);
+  // HEAD's own commits above the trunk, newest first.
+  const line = lines((await run(repo, ['rev-list', '--first-parent', `${trunkBase}..HEAD`])).stdout);
+  if (line.length === 0) return [];
+  const headSha = line[0];
+  const height = new Map(line.map((sha, i) => [sha, line.length - i]));
 
-  const ancestors: { name: string; dist: number }[] = [];
-  const descendants: { name: string; dist: number }[] = [];
+  const tips = lines((await run(repo, ['for-each-ref', '--format=%(objectname) %(refname:strip=2)', 'refs/heads'])).stdout)
+    .map((entry) => {
+      const at = entry.indexOf(' ');
+      return { sha: entry.slice(0, at), name: entry.slice(at + 1) };
+    })
+    .filter(({ name, sha }) => name !== defaultBase && name !== headBranch && sha !== headSha && sha !== trunkBase);
 
-  for (const name of local) {
-    if (name === defaultBase || name === headBranch) continue;
-    const sha = (await run(repo, ['rev-parse', name])).stdout.trim();
-    if (sha === trunkBase || sha === headSha) continue;
-    if ((await isAncestor(repo, trunkBase, name)) && (await isAncestor(repo, name, 'HEAD'))) {
-      ancestors.push({ name, dist: await revCount(repo, trunkBase, name) });
-    } else if (await isAncestor(repo, 'HEAD', name)) {
-      descendants.push({ name, dist: await revCount(repo, 'HEAD', name) });
-    }
+  const below = new Map<number, string>();
+  for (const { name, sha } of tips) {
+    const h = height.get(sha);
+    if (h !== undefined && !below.has(h)) below.set(h, name);
   }
+  const ancestors = [...below.entries()].sort((a, b) => a[0] - b[0]).map(([, name]) => name);
 
-  ancestors.sort((a, b) => a.dist - b.dist);
+  const containing = new Set(lines((await run(repo, ['for-each-ref', '--contains', 'HEAD', '--format=%(refname:strip=2)', 'refs/heads'])).stdout));
+  const seen = new Set<string>();
+  const descendants: { name: string; dist: number }[] = [];
+  for (const { name, sha } of tips) {
+    if (!containing.has(name) || seen.has(sha)) continue;
+    seen.add(sha);
+    descendants.push({ name, dist: await revCount(repo, 'HEAD', name) });
+  }
   descendants.sort((a, b) => a.dist - b.dist);
 
   // Keep only a linear chain of descendants
@@ -151,7 +164,7 @@ export async function detectStack(repo: string, local: string[], defaultBase: st
     }
   }
 
-  const chain = [...ancestors.map((a) => a.name), headBranch, ...linearDesc];
+  const chain = [...ancestors, headBranch, ...linearDesc];
   if (chain.length < 2) return [];
 
   const layers: StackLayer[] = [];
@@ -176,7 +189,7 @@ export async function listBranches(repo: string): Promise<Branches> {
   const all = [...local, ...remote];
   const pick = (n: string) => all.find((b) => b === n) ?? all.find((b) => b.endsWith(`/${n}`));
   const defaultBase = pick('develop') ?? pick('main') ?? pick('master') ?? null;
-  const stack = await detectStack(repo, local, defaultBase);
+  const stack = await detectStack(repo, defaultBase);
   return stack.length >= 2 ? { local, remote, defaultBase, stack } : { local, remote, defaultBase };
 }
 

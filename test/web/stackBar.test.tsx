@@ -20,8 +20,9 @@ describe('StackBar', () => {
     fireEvent.click(screen.getByRole('button', { name: /feat\/1-types/ }));
     expect(onQuery).toHaveBeenCalledWith({ mode: 'branch', base: 'main', head: 'feat/1-types' });
 
+    // The top layer is not checked out: the full stack runs to it, past the current branch.
     fireEvent.click(screen.getByRole('button', { name: 'Full stack' }));
-    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'main' });
+    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'main', head: 'feat/3-ui' });
 
     view.rerender(
       <StackBar layers={layers} defaultBase="main" query={{ mode: 'branch', base: 'main', head: 'feat/1-types' }} onQuery={onQuery} />,
@@ -29,8 +30,17 @@ describe('StackBar', () => {
     fireEvent.keyDown(document, { key: 'ArrowRight', altKey: true });
     expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'feat/1-types', head: 'feat/2-api' });
 
+    view.rerender(
+      <StackBar layers={layers} defaultBase="main" query={{ mode: 'branch', base: 'feat/1-types', head: 'feat/2-api' }} onQuery={onQuery} />,
+    );
     fireEvent.keyDown(document, { key: 'ArrowLeft', altKey: true });
     expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'main', head: 'feat/1-types' });
+
+    // Stepping past either end does nothing
+    view.rerender(
+      <StackBar layers={layers} defaultBase="main" query={{ mode: 'branch', base: 'main', head: 'feat/1-types' }} onQuery={onQuery} />,
+    );
+    fireEvent.keyDown(document, { key: 'ArrowLeft', altKey: true });
 
     // Non-Alt keys and non-arrow keys are ignored
     fireEvent.keyDown(document, { key: 'ArrowRight' });
@@ -41,5 +51,27 @@ describe('StackBar', () => {
     view.rerender(<StackBar layers={layers} defaultBase={null} query={{ mode: 'uncommitted' }} onQuery={onQuery} />);
     fireEvent.keyDown(document, { key: 'ArrowRight', altKey: true });
     expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'feat/2-api', head: 'feat/3-ui' });
+  });
+
+  it('ignores Alt+Arrow while typing in a field', () => {
+    const onQuery = vi.fn();
+    render(
+      <div>
+        <textarea aria-label="Comment" />
+        <StackBar layers={layers} defaultBase="main" query={{ mode: 'uncommitted' }} onQuery={onQuery} />
+      </div>,
+    );
+    fireEvent.keyDown(screen.getByLabelText('Comment'), { key: 'ArrowLeft', altKey: true });
+    expect(onQuery).not.toHaveBeenCalled();
+  });
+
+  it('reviews the full stack up to the working tree when the top layer is checked out', () => {
+    const onQuery = vi.fn();
+    const atTop = layers.map((l) => ({ ...l, current: l.name === 'feat/3-ui' }));
+    render(<StackBar layers={atTop} defaultBase="main" query={{ mode: 'branch', base: 'main' }} onQuery={onQuery} />);
+    const full = screen.getByRole('button', { name: 'Full stack' });
+    expect(full.className).toContain('on');
+    fireEvent.click(full);
+    expect(onQuery).toHaveBeenCalledWith({ mode: 'branch', base: 'main' });
   });
 });
