@@ -6,7 +6,7 @@ type CliProcess = {
   exit(code: number): void;
 };
 
-export function createCli(review: ReviewOperation, agentCommand: () => Command) {
+export function createCli(review: ReviewOperation, agentCommand: () => Command, runMcp?: () => Promise<void>) {
   return async (args = process.argv.slice(2), cliProcess: CliProcess = process) => {
     const classic = new Command()
       .name('review')
@@ -14,7 +14,7 @@ export function createCli(review: ReviewOperation, agentCommand: () => Command) 
       .argument('[path]', 'Git repository to review', '.')
       .option('--no-open', 'Print the review URL without opening a browser')
       .showHelpAfterError('Run review --help for usage.')
-      .addHelpText('after', '\nAgent reviews: review --agent --help\n\nExamples:\n  review                Review the current repository\n  review ./project --no-open')
+      .addHelpText('after', '\nAgent reviews: review --agent --help\nMCP server:    review mcp\n\nExamples:\n  review                Review the current repository\n  review ./project --no-open')
       .exitOverride()
       .action(async (path: string, { open }: { open: boolean }) => {
         const r = await review(path, { open });
@@ -36,6 +36,8 @@ export function createCli(review: ReviewOperation, agentCommand: () => Command) 
       const [first, ...remaining] = args;
       if (first === '--agent') {
         await agentCommand().parseAsync(remaining, { from: 'user' });
+      } else if (first === 'mcp' && runMcp) {
+        await runMcp();
       } else {
         await classic.parseAsync(args, { from: 'user' });
       }
