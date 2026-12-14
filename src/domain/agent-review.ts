@@ -1,4 +1,4 @@
-import { applyCommentCommand, type CommentCommand } from './comment';
+import { applyCommentCommand, type CommentCommand, type ThreadEntry } from './comment';
 import type { Comment } from './types';
 
 export type AgentReplyInput = { commentId: string; text: string };
@@ -9,10 +9,13 @@ export type AgentReply = AgentReplyInput & {
   author: 'agent';
 };
 export type AgentRevision = { id: string; branch: string; capturedAt: string };
+/** A batched comment; a reply carries the earlier comments of its thread and the agent's answers to them. */
+export type FeedbackComment = Comment & { thread?: ThreadEntry[] };
+
 export type AgentFeedback = {
   id: string;
   revisionId: string;
-  comments: Comment[];
+  comments: FeedbackComment[];
 };
 export type AgentReview = {
   id: string;

@@ -39,6 +39,11 @@ export function isAgentJoin(value: unknown): value is AgentJoin {
     && typeof value.url === 'string' && URL.canParse(value.url);
 }
 
+function isThread(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.every(entry => isRecord(entry)
+    && (entry.author === 'reviewer' || entry.author === 'agent') && typeof entry.text === 'string'));
+}
+
 export function isAgentWait(value: unknown): value is AgentWait {
   if (!isRecord(value)) return false;
   if (value.kind === 'pending') return true;
@@ -46,7 +51,7 @@ export function isAgentWait(value: unknown): value is AgentWait {
   if (value.kind === 'closed') return true;
   const { batch } = value;
   return value.kind === 'batch' && isRecord(batch) && isAgentId(batch.id) && isAgentId(batch.revisionId)
-    && Array.isArray(batch.comments) && batch.comments.every(isComment);
+    && Array.isArray(batch.comments) && batch.comments.every(comment => isComment(comment) && isThread((comment as { thread?: unknown }).thread));
 }
 
 export function isAgentSubmission(value: unknown): value is AgentSubmission {

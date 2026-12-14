@@ -511,3 +511,20 @@ it('detaches the abort listener while the pending delivery is still reading stor
   expect(closed).toEqual({ closed: true });
   expect(getEventListeners(replacement.signal, 'abort')).toHaveLength(0);
 });
+
+it('sends a reply with the thread it answers: the earlier comment and the agent answer to it', async () => {
+  const service = harness().create();
+  const { reviewId, reviewerToken, agentToken } = await service.join('repo', '/repo');
+  const question = await service.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Why this name?' });
+  const first = await service.send(reviewId, reviewerToken, [question.id]);
+  await service.submit(reviewId, agentToken, first.batchId, [{ commentId: question.id, text: 'It matches the API.' }]);
+  const reply = await service.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Which API?', parentId: question.id });
+  const second = await service.send(reviewId, reviewerToken, [reply.id]);
+  expect(await service.wait(reviewId, agentToken, new AbortController().signal)).toEqual({
+    kind: 'batch', reviewId,
+    batch: {
+      id: second.batchId, revisionId: second.revisionId,
+      comments: [{ ...reply, thread: [{ author: 'reviewer', text: 'Why this name?' }, { author: 'agent', text: 'It matches the API.' }] }],
+    },
+  });
+});

@@ -76,6 +76,7 @@ export function Toolbar(props: {
 }) {
   const { repos, repoId, query, branches, recentBases = [] } = props;
   const [adding, setAdding] = useState(false);
+  const layerOfWorkingTree = query.mode === 'uncommitted' ? query.head : undefined;
 
   const repoGroups: DropdownGroup[] = useMemo(
     () => [{ options: repos.map((r) => ({ value: r.id, label: r.name, hint: r.path })) }],
@@ -118,12 +119,13 @@ export function Toolbar(props: {
         </span>
       )}
       <div class="seg" role="group" aria-label="Compare">
+        {/* A stack layer picked in the stack bar compares the working tree with it; this button goes back to HEAD. */}
         <button
           class={query.mode === 'uncommitted' ? 'on' : ''}
-          title={query.head ? `Uncommitted changes against ${query.head}` : 'Uncommitted changes against HEAD'}
-          onClick={() => props.onQuery(query.head ? { mode: 'uncommitted', head: query.head } : { mode: 'uncommitted' })}
+          title={layerOfWorkingTree ? `The working tree against ${layerOfWorkingTree}, with every commit since it. Click to compare with HEAD.` : 'Uncommitted changes against HEAD'}
+          onClick={() => props.onQuery({ mode: 'uncommitted' })}
         >
-          {query.head ? 'Uncommitted vs layer' : 'Uncommitted vs HEAD'}
+          {layerOfWorkingTree ? `Working tree vs ${layerOfWorkingTree}` : 'Uncommitted vs HEAD'}
         </button>
         <button
           class={query.mode === 'branch' ? 'on' : ''}

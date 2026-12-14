@@ -83,3 +83,10 @@ it('lists a recent base once, under Recent', () => {
   expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['maindefault', 'feat/a', 'origin/main']);
   expect(screen.getAllByRole('option', { selected: true })).toHaveLength(1);
 });
+
+it('names a working tree compared with a stack layer, and goes back to HEAD from it', () => {
+  const onQuery = vi.fn();
+  render(<Toolbar repos={[]} repoId={null} query={{ mode: 'uncommitted', head: 'feat/1' }} branches={null} onRepo={vi.fn()} onQuery={onQuery} onAddRepo={vi.fn()} onRefresh={vi.fn()} />);
+  fireEvent.click(screen.getByText('Working tree vs feat/1'));
+  expect(onQuery).toHaveBeenCalledWith({ mode: 'uncommitted' });
+});

@@ -1,5 +1,4 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
 import { changesCommentStatus } from '../../../../domain/comment';
 import type { Comment } from '../../../../domain/types';
 import { useReview } from '../review-context';
@@ -21,7 +20,8 @@ function CommentItem({ c, children }: { c: Comment; children?: ComponentChildren
   const ctx = useReview();
   const key = `edit:${c.id}`;
   const editing = ctx.textDrafts[key];
-  const [replying, setReplying] = useState(false);
+  const replyKey = `reply:${c.id}`;
+  const replying = ctx.textDrafts[replyKey];
   const where = commentPlace(c);
   return (
     <div class={`comment ${c.status}${c.outdated ? ' outdated' : ''}`}>
@@ -32,7 +32,7 @@ function CommentItem({ c, children }: { c: Comment; children?: ComponentChildren
         {c.status === 'resolved' && <span class="badge">resolved</span>}
         {c.outdated && <span class="badge warn">outdated</span>}
         <span class="spacer" />
-        {!editing && !replying && <button onClick={() => setReplying(true)}>Reply</button>}
+        {!editing && !replying && <button onClick={() => ctx.openTextDraft(replyKey)}>Reply</button>}
         {!editing && c.status === 'open' && <button onClick={() => { ctx.openTextDraft(key); ctx.setTextDraft(key, c.text); }}>Edit</button>}
         {changesCommentStatus(c.status, 'reopen') && <button onClick={() => ctx.changeStatus([c.id], 'reopen')}>Reopen</button>}
         {changesCommentStatus(c.status, 'resolve') && <button onClick={() => ctx.changeStatus([c.id], 'resolve')}>Resolve</button>}
@@ -60,11 +60,12 @@ function CommentItem({ c, children }: { c: Comment; children?: ComponentChildren
       {children}
       {replying && (
         <CommentBox
-          initial=""
+          initial={replying.text}
+          onTextChange={(text) => ctx.setTextDraft(replyKey, text)}
           submitLabel="Reply"
-          onCancel={() => setReplying(false)}
+          onCancel={() => ctx.cancelTextDraft(replyKey)}
           onSubmit={async (t) => {
-            if (await ctx.replyTo(c, t)) setReplying(false);
+            await ctx.replyTo(c, t);
           }}
         />
       )}

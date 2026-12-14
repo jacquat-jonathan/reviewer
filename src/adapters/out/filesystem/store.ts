@@ -7,7 +7,8 @@ import { decodeReview, encodeReview, ReviewStorageError } from './review-json';
 type ReviewFiles = Pick<typeof fs, 'lstat' | 'mkdir' | 'readFile' | 'rename' | 'rm' | 'writeFile'>;
 
 export function storeKey(key: ReviewKey): string {
-  if (key.mode === 'uncommitted') return 'uncommitted';
+  // Against a layer the diff differs from the one against HEAD, so its comments are kept apart.
+  if (key.mode === 'uncommitted') return key.head ? `uncommitted:${key.head}` : 'uncommitted';
   // A stack layer is a fixed range of refs: its review does not depend on the branch checked out.
   if (key.head) return `range:${key.base ?? ''}:${key.head}`;
   return `branch:${key.branch ?? ''}:${key.base ?? ''}`;
