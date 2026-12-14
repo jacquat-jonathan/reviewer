@@ -25,6 +25,8 @@ When connected via `review mcp`, the agent gets three tools:
 
 Make sure `review` is on your `PATH` (or replace `"review"` with the full path to `bin/review`).
 
+`review mcp` always starts the MCP server, even in a project that has a folder named `mcp`. To review such a folder, run `review ./mcp`.
+
 ### Claude Code
 
 Run once in your terminal:
