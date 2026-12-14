@@ -9,6 +9,7 @@ const PATHS = {
   chevron: 'M6 9l6 6l6-6',
   folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   expand: 'M12 4v16 M8 8l4-4l4 4 M8 16l4 4l4-4',
+  sidebar: 'M4 5h16v14H4z M9 5v14',
 } as const;
 
 export type IconName = keyof typeof PATHS;

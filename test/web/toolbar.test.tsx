@@ -76,3 +76,10 @@ it('does not invent a base when branches are unavailable', () => {
   fireEvent.click(screen.getByText('Branch vs base'));
   expect(onQuery).toHaveBeenCalledWith({ mode: 'branch', base: undefined });
 });
+
+it('lists a recent base once, under Recent', () => {
+  render(<Toolbar repos={[]} repoId={null} query={{ mode: 'branch', base: 'main' }} recentBases={['main']} branches={{ local: ['main', 'feat/a'], remote: ['origin/main'], defaultBase: 'main' }} onRepo={vi.fn()} onQuery={vi.fn()} onAddRepo={vi.fn()} onRefresh={vi.fn()} />);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Base' }));
+  expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['maindefault', 'feat/a', 'origin/main']);
+  expect(screen.getAllByRole('option', { selected: true })).toHaveLength(1);
+});

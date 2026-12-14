@@ -39,7 +39,7 @@ it('shows a full bar for an empty diff instead of dividing by zero', () => {
 it('labels each file with its status letter and folder header', () => {
   render(<FileList
     files={[f('src/new.ts', 'added'), f('src/old.ts', 'deleted'), f('src/x.ts'), f('lib/y.ts', 'renamed', { oldPath: 'src/y.ts' }), f('logo.png', 'binary')]}
-    comments={[]} viewed={{}} onViewed={vi.fn()} />);
+    comments={[]} viewed={{}} onViewed={vi.fn()} mode="flat" />);
   const letters = Array.from(document.querySelectorAll('.file-item .status')).map((s) => [s.textContent, s.getAttribute('title')]);
   expect(letters).toEqual([
     ['A', 'Added'], ['D', 'Deleted'], ['M', 'Modified'], ['R', 'Renamed from src/y.ts'], ['B', 'Binary'],

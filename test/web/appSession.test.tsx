@@ -26,6 +26,13 @@ it('renders and acts through an injected session', async () => {
   await screen.findByText('No changes to review.');
   expect(screen.getByRole('combobox', { name: 'Repo' }).textContent).toContain('Example');
   expect(screen.getByTitle('Current branch').textContent).toBe('main');
+  // The sidebar can be hidden and brought back from the top bar, not only with a shortcut.
+  const sidebar = screen.getByRole('button', { name: 'File sidebar' });
+  fireEvent.click(sidebar);
+  expect(document.documentElement.dataset.sidebar).toBe('collapsed');
+  expect(sidebar.getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(sidebar);
+  expect(document.documentElement.dataset.sidebar).toBe('open');
   fireEvent.click(screen.getByRole('button', { name: 'General comment' }));
   fireEvent.input(screen.getByPlaceholderText(/Write a comment/), { target: { value: 'Review text' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));

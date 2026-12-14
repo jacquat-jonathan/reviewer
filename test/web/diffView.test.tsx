@@ -29,7 +29,7 @@ const comments: Comment[] = [
 
 it('counts viewed hashes and matching comments and reports a checkbox change for its file', () => {
   const onViewed = vi.fn();
-  const view = render(<FileList files={[file, other]} comments={comments} viewed={{ [file.path]: 'stale', [other.path]: other.hash }} onViewed={onViewed} />);
+  const view = render(<FileList files={[file, other]} comments={comments} viewed={{ [file.path]: 'stale', [other.path]: other.hash }} onViewed={onViewed} mode="flat" />);
   expect(screen.getByRole('heading').textContent).toBe('2 changed files');
   expect(screen.getByText('1 of 2 viewed')).toBeTruthy();
   expect(screen.getByTitle('2 comments').closest('a')?.getAttribute('href')).toBe('#file-0');
@@ -40,7 +40,7 @@ it('counts viewed hashes and matching comments and reports a checkbox change for
   expect(second.checked).toBe(true);
   fireEvent.click(first);
   expect(onViewed).toHaveBeenCalledWith(file, true);
-  view.rerender(<FileList files={[file]} comments={[]} viewed={{}} onViewed={onViewed} />);
+  view.rerender(<FileList files={[file]} comments={[]} viewed={{}} onViewed={onViewed} mode="flat" />);
   expect(screen.getByRole('heading').textContent).toBe('1 changed file');
   expect(screen.getByText('0 of 1 viewed')).toBeTruthy();
   expect(screen.queryByTitle(/comments?/)).toBeNull();

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Comment, FileDiff } from '../../../../domain/types';
 import { currentFileSection, fileIndex } from '../navigation';
 import { buildFileTree, collectFolderPaths, type FolderNode, type TreeItem, type TreeNode } from '../fileTree';
-import { clampSidebarWidth, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type FileListMode } from '../settings';
+import { clampSidebarWidth, DEFAULT_SETTINGS, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type FileListMode } from '../settings';
 import { Icon } from './Icon';
 
 function countFor(path: string, comments: Comment[]): number {
@@ -173,7 +173,7 @@ export function FileList(props: {
   /** A closed review: files can no longer be marked as viewed. */
   locked?: boolean;
 }) {
-  const { files, comments, viewed, hideViewed = false, mode = 'flat', sidebarWidth = SIDEBAR_DEFAULT } = props;
+  const { files, comments, viewed, hideViewed = false, mode = DEFAULT_SETTINGS.fileListMode, sidebarWidth = SIDEBAR_DEFAULT } = props;
   const [filter, setFilter] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   // The width being dragged: shown live through the CSS variable, saved once on release.
