@@ -58,15 +58,17 @@ export function Dropdown(props: {
     });
   }, [filteredGroups]);
 
-  useEffect(() => {
-    if (!open) return;
+  // Reset the search only when the menu opens: options that change while it is open (a refresh) keep what was typed.
+  const openMenu = () => {
     setQuery('');
     const idx = allOptions.findIndex((o) => o.value === value);
     setActiveIndex(idx >= 0 ? idx : 0);
-    if (searchable) {
-      queueMicrotask(() => searchRef.current?.focus());
-    }
-  }, [open, searchable, allOptions, value]);
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (open && searchable) queueMicrotask(() => searchRef.current?.focus());
+  }, [open, searchable]);
 
   useEffect(() => {
     if (activeIndex >= flatVisible.length) setActiveIndex(Math.max(0, flatVisible.length - 1));
@@ -90,7 +92,7 @@ export function Dropdown(props: {
     if (!open) {
       if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        setOpen(true);
+        openMenu();
       }
       return;
     }
@@ -121,7 +123,7 @@ export function Dropdown(props: {
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls={open ? listId : undefined}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? setOpen(false) : openMenu())}
       >
         <span class="dropdown-value">{selected?.label ?? (value || placeholder)}</span>
         <Icon name="chevron" size={14} />

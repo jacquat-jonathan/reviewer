@@ -54,3 +54,13 @@ describe('Dropdown', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 });
+
+it('keeps the typed search when its options change while open', () => {
+  const groups = [{ options: [{ value: 'main', label: 'main' }, { value: 'feat/a', label: 'feat/a' }] }];
+  const view = render(<Dropdown label="Base" value="main" groups={groups} searchable onChange={vi.fn()} />);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Base' }));
+  fireEvent.input(screen.getByRole('searchbox', { name: 'Search Base' }), { target: { value: 'feat' } });
+  view.rerender(<Dropdown label="Base" value="main" groups={[{ options: [...groups[0].options] }]} searchable onChange={vi.fn()} />);
+  expect((screen.getByRole('searchbox', { name: 'Search Base' }) as HTMLInputElement).value).toBe('feat');
+  expect(screen.getAllByRole('option')).toHaveLength(1);
+});

@@ -122,3 +122,17 @@ it('resizes sidebar via drag, double-click reset, and keyboard', () => {
   fireEvent.doubleClick(sep);
   expect(onWidth).toHaveBeenLastCalledWith(300);
 });
+
+it('shows the dragged width live and saves it once, on release', () => {
+  const onWidth = vi.fn();
+  render(<FileList files={[f('a.ts')]} comments={[]} viewed={{}} onViewed={vi.fn()} sidebarWidth={300} onSidebarWidth={onWidth} />);
+  const sep = screen.getByRole('separator', { name: 'Resize sidebar' });
+  fireEvent.pointerDown(sep, { pointerId: 1 });
+  fireEvent.pointerMove(sep, { clientX: 340 });
+  fireEvent.pointerMove(sep, { clientX: 360 });
+  expect(document.documentElement.style.getPropertyValue('--sidebar-w')).toBe('360px');
+  expect(onWidth).not.toHaveBeenCalled();
+  fireEvent.pointerUp(sep, { pointerId: 1 });
+  expect(onWidth).toHaveBeenCalledOnce();
+  expect(onWidth).toHaveBeenCalledWith(360);
+});

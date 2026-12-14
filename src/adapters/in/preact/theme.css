@@ -58,7 +58,9 @@ button.with-label { display: inline-flex; align-items: center; gap: 6px; }
 .layout { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); flex: 1; }
 :root[data-sidebar='collapsed'] .layout { grid-template-columns: minmax(0, 1fr); }
 :root[data-sidebar='collapsed'] .sidebar { display: none; }
-.sidebar { position: sticky; top: var(--topbar-h); align-self: start; max-height: calc(100vh - var(--topbar-h)); overflow: auto; padding: 16px; border-right: 1px solid var(--border); }
+.sidebar { position: sticky; top: var(--topbar-h); align-self: start; max-height: calc(100vh - var(--topbar-h)); display: flex; flex-direction: column; border-right: 1px solid var(--border); }
+/* The list scrolls inside the sidebar, so the resize handle beside it stays in place. */
+.sidebar-scroll { min-height: 0; overflow: auto; padding: 16px; }
 .sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .sidebar-head h3 { margin: 0; }
 .sidebar-mode button { padding: 2px 8px; font-size: 12px; }
