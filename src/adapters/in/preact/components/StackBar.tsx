@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import type { Query, StackLayer } from '../../../../application/review-model';
+import { typing } from '../commands';
 
 export function StackBar(props: {
   layers: StackLayer[];
@@ -11,17 +12,24 @@ export function StackBar(props: {
   const activeIdx = query.mode === 'branch' && query.head
     ? layers.findIndex((l) => l.name === query.head && l.base === query.base)
     : -1;
-  const isFullStack = query.mode === 'branch' && !query.head && query.base === defaultBase;
+  // The whole stack ends at its top layer. Without a head the review runs to the working tree, which is
+  // the same range when the top layer is checked out, and keeps its uncommitted changes in view.
+  const top = layers[layers.length - 1];
+  const fullStack: Query | null = defaultBase && top
+    ? (top.current ? { mode: 'branch', base: defaultBase } : { mode: 'branch', base: defaultBase, head: top.name })
+    : null;
+  const isFullStack = !!fullStack && query.mode === 'branch' && query.base === fullStack.base && query.head === fullStack.head;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.altKey || e.metaKey || e.ctrlKey) return;
+      if (!e.altKey || e.metaKey || e.ctrlKey || typing(e)) return;
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       e.preventDefault();
       const delta = e.key === 'ArrowRight' ? 1 : -1;
       const start = activeIdx >= 0 ? activeIdx : layers.findIndex((l) => l.current);
       const nextIdx = Math.max(0, Math.min(layers.length - 1, (start >= 0 ? start : 0) + delta));
       const layer = layers[nextIdx];
+      if (nextIdx === activeIdx) return;
       if (layer) onQuery({ mode: 'branch', base: layer.base, head: layer.name });
     };
     document.addEventListener('keydown', onKey);
@@ -49,11 +57,12 @@ export function StackBar(props: {
           </button>
         );
       })}
-      {defaultBase && (
+      {fullStack && (
         <button
           type="button"
           class={`stack-step stack-full${isFullStack ? ' on' : ''}`}
-          onClick={() => onQuery({ mode: 'branch', base: defaultBase })}
+          title={`Review ${fullStack.base}..${top.name}`}
+          onClick={() => onQuery(fullStack)}
         >
           Full stack
         </button>

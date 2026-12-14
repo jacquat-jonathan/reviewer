@@ -51,9 +51,33 @@ describe('stacked PR support', () => {
     ]);
   });
 
+  it('leaves out branches merged in from the side and counts branches on one commit once', async () => {
+    const repo = await makeTmpRepo({ 'base.txt': 'v0\n' });
+    await repo.git('checkout', '-b', 'feat/1');
+    await repo.write('one.ts', '1\n');
+    await repo.git('add', '.');
+    await repo.git('commit', '-m', 'one');
+    await repo.git('branch', 'feat/1-alias');
+    await repo.git('checkout', '-b', 'side', 'main');
+    await repo.write('side.ts', 's\n');
+    await repo.git('add', '.');
+    await repo.git('commit', '-m', 'side');
+    await repo.git('checkout', '-b', 'feat/2', 'feat/1');
+    await repo.git('merge', '--no-ff', '-m', 'merge side', 'side');
+    await repo.write('two.ts', '2\n');
+    await repo.git('add', '.');
+    await repo.git('commit', '-m', 'two');
+
+    const { stack } = await listBranches(repo.dir);
+    expect(stack?.map((l) => l.name)).toEqual(['feat/1', 'feat/2']);
+  });
+
   it('isolates storage keys per layer and includes layer context in prompts', () => {
     expect(storeKey({ mode: 'branch', branch: 'feat/3-ui', base: 'feat/1-types', head: 'feat/2-api' }))
-      .toBe('branch:feat/3-ui:feat/1-types:feat/2-api');
+      .toBe('range:feat/1-types:feat/2-api');
+    // The same layer keeps its review whichever branch is checked out.
+    expect(storeKey({ mode: 'branch', branch: 'feat/1-types', base: 'feat/1-types', head: 'feat/2-api' }))
+      .toBe('range:feat/1-types:feat/2-api');
     expect(storeKey({ mode: 'branch', branch: 'feat/3-ui', base: 'main' }))
       .toBe('branch:feat/3-ui:main');
 

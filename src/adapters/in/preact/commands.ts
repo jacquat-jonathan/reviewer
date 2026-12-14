@@ -102,7 +102,8 @@ export function paletteItems(commands: Command[], files: FileDiff[], repos: { li
   ];
 }
 
-const typing = (e: KeyboardEvent) => {
+/** True while the key goes to a text field, where page shortcuts must not fire. */
+export const typing = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null;
   return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 };

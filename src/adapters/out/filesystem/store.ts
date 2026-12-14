@@ -8,7 +8,9 @@ type ReviewFiles = Pick<typeof fs, 'lstat' | 'mkdir' | 'readFile' | 'rename' | '
 
 export function storeKey(key: ReviewKey): string {
   if (key.mode === 'uncommitted') return 'uncommitted';
-  return key.head ? `branch:${key.branch ?? ''}:${key.base ?? ''}:${key.head}` : `branch:${key.branch ?? ''}:${key.base ?? ''}`;
+  // A stack layer is a fixed range of refs: its review does not depend on the branch checked out.
+  if (key.head) return `range:${key.base ?? ''}:${key.head}`;
+  return `branch:${key.branch ?? ''}:${key.base ?? ''}`;
 }
 
 function errorCode(error: unknown): unknown {
