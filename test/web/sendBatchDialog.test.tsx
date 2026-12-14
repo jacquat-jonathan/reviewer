@@ -24,4 +24,15 @@ describe('SendBatchDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send batch (2)' }));
     expect(onSend).toHaveBeenCalledWith(['c1', 'c3']);
   });
+
+  it('stays open with its selection when sending fails', async () => {
+    const onClose = vi.fn();
+    render(<SendBatchDialog comments={comments} onSend={async () => false} onClose={onClose} />);
+    fireEvent.click(screen.getByLabelText('File note'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send batch (2)' }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Send batch (2)' })).toBeTruthy();
+  });
 });

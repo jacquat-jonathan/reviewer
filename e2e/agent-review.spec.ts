@@ -46,6 +46,7 @@ test('reviewer and CLI exchange two rounds and close the review', async ({ page,
     await expect(other.getByText(/Agent review.*closed/)).toBeVisible();
     await other.close();
     await page.getByRole('button', { name: 'Send to agent (1)' }).click();
+    await page.getByRole('button', { name: 'Send batch (1)' }).click();
     await expect(page.getByText(/waiting for agent/)).toBeVisible();
     const first = JSON.parse((await run('wait', reviewId)).stdout) as { batchId: string; feedbackPath: string };
     const firstFeedback = JSON.parse(await readFile(first.feedbackPath, 'utf8')) as { comments: { id: string; text: string }[] };
@@ -67,6 +68,7 @@ test('reviewer and CLI exchange two rounds and close the review', async ({ page,
     await page.getByRole('button', { name: 'Add comment' }).click();
     await expect(page.getByRole('button', { name: 'Send to agent (1)' })).toBeEnabled({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Send to agent (1)' }).click();
+    await page.getByRole('button', { name: 'Send batch (1)' }).click();
     const second = JSON.parse((await run('wait', reviewId)).stdout) as { batchId: string; feedbackPath: string };
     const secondFeedback = JSON.parse(await readFile(second.feedbackPath, 'utf8')) as { comments: { id: string; text: string }[] };
     expect(secondFeedback.comments.map((c) => c.text)).toEqual(['One more change']);
