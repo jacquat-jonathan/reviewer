@@ -20,7 +20,9 @@ function fenced(code: string[]): string {
 }
 
 function describeMode(ctx: PromptContext): string {
-  if (ctx.mode === 'uncommitted') return 'uncommitted changes against HEAD';
+  if (ctx.mode === 'uncommitted') {
+    return ctx.head ? `uncommitted changes against stack layer ${ctx.head}` : 'uncommitted changes against HEAD';
+  }
   if (ctx.head) return `stack layer ${ctx.head} (base: ${ctx.base ?? 'its base'})`;
   return `branch ${ctx.branch ?? '(current)'} against ${ctx.base ?? 'its base'}`;
 }

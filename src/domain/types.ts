@@ -28,4 +28,6 @@ export type Comment = {
   status: CommentStatus;
   outdated: boolean;
   createdAt: string;
+  /** Set on a reply: the comment it continues, at the same location. */
+  parentId?: string;
 };

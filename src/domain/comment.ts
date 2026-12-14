@@ -1,6 +1,6 @@
 import type { Comment, CommentStatus } from './types';
 
-export type CommentInput = Pick<Comment, 'scope' | 'text' | 'anchor' | 'path'>;
+export type CommentInput = Pick<Comment, 'scope' | 'text' | 'anchor' | 'path' | 'parentId'>;
 
 const statusTransitions = {
   open: { confirmCopy: 'sent', resolve: 'resolved', reopen: 'open' },

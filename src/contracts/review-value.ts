@@ -23,11 +23,13 @@ function isAnchor(value: unknown): value is Anchor {
 }
 
 export function decodeCommentInput(value: Record<string, unknown>): CommentInput | undefined {
-  const { scope, text, anchor, path } = value;
+  const { scope, text, anchor, path, parentId } = value;
   if (typeof text !== 'string') return;
-  if (scope === 'overall' && path === undefined && anchor === undefined) return { scope, text };
-  if (scope === 'file' && isNonemptyString(path) && anchor === undefined) return { scope, text, path };
-  if (scope === 'line' && path === undefined && isAnchor(anchor)) return { scope, text, anchor };
+  if (parentId !== undefined && !isNonemptyString(parentId)) return;
+  const reply = parentId === undefined ? {} : { parentId };
+  if (scope === 'overall' && path === undefined && anchor === undefined) return { scope, text, ...reply };
+  if (scope === 'file' && isNonemptyString(path) && anchor === undefined) return { scope, text, path, ...reply };
+  if (scope === 'line' && path === undefined && isAnchor(anchor)) return { scope, text, anchor, ...reply };
 }
 
 function validateComment(value: unknown, allowLegacyLine: boolean): value is Comment {

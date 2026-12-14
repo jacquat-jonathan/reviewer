@@ -58,6 +58,10 @@ export function isRegistered(value: unknown): value is { id: string } {
   return isRecord(value) && isNonemptyString(value.id);
 }
 
+export function isPickedRepo(value: unknown): value is { path: string | null } {
+  return isRecord(value) && (value.path === null || isNonemptyString(value.path));
+}
+
 export function isFileLines(value: unknown): value is { lines: string[] } {
   return isRecord(value) && Array.isArray(value.lines) && value.lines.every((line) => typeof line === 'string');
 }

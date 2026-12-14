@@ -1,5 +1,5 @@
 import type { CommentStatusAction } from '../domain/comment';
-import type { FileDiff } from '../domain/types';
+import type { Comment, FileDiff } from '../domain/types';
 import type { AgentReview } from '../domain/agent-review';
 import { buildPrompt, commentsForPrompt, type PromptOptions } from '../domain/prompt';
 import type { Branches, DiffResponse, NewComment, Query, RepoInfo } from './review-model';
@@ -310,6 +310,17 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     sendToAgent: (ids?: string[]) =>
       agentAction(() => options.agent!.send(ids ?? commentsForPrompt(state.data?.comments ?? []).map((comment) => comment.id))),
     closeAgentReview: () => agentAction(() => options.agent!.close()),
+    /** Opens the native folder picker and returns the chosen path, or null if cancelled. */
+    pickRepo: async (): Promise<string | null> => {
+      if (disposed || !client.pickRepo) return null;
+      try {
+        const { path } = await client.pickRepo();
+        return disposed ? null : path;
+      } catch (e) {
+        publish({ error: message(e) });
+        return null;
+      }
+    },
     /** Resolves true when the repository was added, false when it failed (the error is shown). */
     addRepo: async (path: string): Promise<boolean> => {
       if (disposed) return false;
@@ -378,6 +389,9 @@ export function createSession(client: SessionClient, options: SessionOptions = {
       return ok;
     },
     addComment,
+    /** A reply continues a thread: same location as its parent, sent in the next batch. */
+    replyTo: (parent: Comment, text: string) =>
+      addComment({ scope: parent.scope, text, anchor: parent.anchor, path: parent.path, parentId: parent.id }),
     editComment: async (id: string, text: string) => {
       const key = `edit:${id}`;
       const editing = state.textDrafts[key];
@@ -436,7 +450,8 @@ export function createSession(client: SessionClient, options: SessionOptions = {
           const repo = state.repoId;
           if (!repo || disposed) return null;
           try {
-            const ref = state.query.head;
+            // A layer PR view shows the layer's files; uncommitted changes always show the working tree
+            const ref = state.query.mode === 'branch' ? state.query.head : undefined;
             return (await (ref ? client.fileLines!(repo, path, ref) : client.fileLines!(repo, path))).lines;
           } catch (e) {
             if (state.repoId === repo) publish({ error: message(e) });

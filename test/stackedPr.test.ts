@@ -72,6 +72,34 @@ describe('stacked PR support', () => {
     expect(stack?.map((l) => l.name)).toEqual(['feat/1', 'feat/2']);
   });
 
+  it('compares uncommitted changes with a stack layer commit, including untracked files', async () => {
+    const repo = await makeTmpRepo({ 'base.txt': 'v0\n' });
+    await repo.git('checkout', '-b', 'feat/1-types');
+    await repo.write('types.ts', 'export type Id = string;\n');
+    await repo.git('add', '.');
+    await repo.git('commit', '-m', 'types');
+    await repo.git('checkout', '-b', 'feat/2-api');
+    await repo.write('api.ts', 'export const api = 1;\n');
+    await repo.git('add', '.');
+    await repo.git('commit', '-m', 'api');
+
+    // Uncommitted edit to a file and a new untracked file, on top of the tip layer
+    await repo.write('api.ts', 'export const api = 2;\n');
+    await repo.write('scratch.ts', 'export const scratch = 1;\n');
+
+    const toTip = await getRawDiff(repo.dir, 'uncommitted', undefined, 'feat/2-api');
+    expect(toTip).toContain('api.ts');
+    expect(toTip).toContain('scratch.ts');
+    expect(toTip).not.toContain('types.ts');
+
+    // Against the lower layer, the later layer's commit appears too
+    const toLower = await getRawDiff(repo.dir, 'uncommitted', undefined, 'feat/1-types');
+    expect(toLower).toContain('api.ts');
+    expect(toLower).toContain('scratch.ts');
+
+    await expect(getRawDiff(repo.dir, 'uncommitted', undefined, 'no-such-layer')).rejects.toThrow(ReviewerError);
+  });
+
   it('isolates storage keys per layer and includes layer context in prompts', () => {
     expect(storeKey({ mode: 'branch', branch: 'feat/3-ui', base: 'feat/1-types', head: 'feat/2-api' }))
       .toBe('range:feat/1-types:feat/2-api');
@@ -86,5 +114,11 @@ describe('stacked PR support', () => {
       [{ id: '1', scope: 'overall', text: 'Check error handling', status: 'open', outdated: false, createdAt: '2026-01-01' }],
     );
     expect(prompt).toContain('stack layer feat/2-api (base: feat/1-types)');
+
+    const uncommittedPrompt = buildPrompt(
+      { repoName: 'demo', mode: 'uncommitted', head: 'feat/2-api' },
+      [{ id: '1', scope: 'overall', text: 'Check error handling', status: 'open', outdated: false, createdAt: '2026-01-01' }],
+    );
+    expect(uncommittedPrompt).toContain('uncommitted changes against stack layer feat/2-api');
   });
 });

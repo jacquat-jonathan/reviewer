@@ -14,7 +14,7 @@ const noPlacement = { byLine: {}, fileComments: [], orphans: [] };
 function ctxWith(addFileComment: ReviewCtx['addFileComment']): ReviewCtx {
   return {
     comments: [], draft: null, textDrafts: {}, openTextDraft: vi.fn(), setTextDraft: vi.fn(), cancelTextDraft: vi.fn(), beginDraft: vi.fn(), setDraftText: vi.fn(), cancelDraft: vi.fn(),
-    submitDraft: vi.fn(async () => true), addFileComment, editComment: vi.fn(async () => true),
+    submitDraft: vi.fn(async () => true), addFileComment, editComment: vi.fn(async () => true), replyTo: vi.fn(async () => true),
     deleteComment: vi.fn(async () => true), changeStatus: vi.fn(async () => true),
   };
 }

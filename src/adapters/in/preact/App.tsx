@@ -59,6 +59,7 @@ function ReviewBody({ session, locked, showResolved, onShowResolved, settings, o
     cancelTextDraft: session.cancelTextDraft,
     addFileComment: (path, text) => session.submitTextDraft(`file:${path}`, { scope: 'file', path, text }),
     editComment: session.editComment,
+    replyTo: session.replyTo,
     deleteComment: session.deleteComment,
     changeStatus: session.changeStatus,
     loadLines: session.loadFileLines,
@@ -187,26 +188,22 @@ export function App({ session }: { session: Session }) {
         >
           <Icon name="sidebar" />
         </button>
-        {agentMode ? (
-          <>
-            <span class="agent-status">Agent review {agent?.closed ? '· closed' : agent?.activeBatchId ? '· waiting for agent' : '· ready for feedback'}</span>
-            <button class="icon-button" aria-label="Refresh" title="Refresh (r)" onClick={() => void session.refresh()}><Icon name="refresh" /></button>
-          </>
-        ) : (
-          <Toolbar
-            repos={repos}
-            repoId={repoId}
-            branch={data?.branch}
-            query={query}
-            branches={branches}
-            recentBases={settings.recentBases}
-            baseTriggerRef={baseTrigger}
-            onRepo={(id) => session.activate(id, query)}
-            onQuery={setQuery}
-            onAddRepo={session.addRepo}
-            onRefresh={() => void session.refresh()}
-          />
-        )}
+        {agentMode && <span class="agent-status">Agent review {agent?.closed ? '· closed' : agent?.activeBatchId ? '· waiting for agent' : '· ready for feedback'}</span>}
+        <Toolbar
+          hideRepo={agentMode}
+          repos={repos}
+          repoId={repoId}
+          branch={data?.branch}
+          query={query}
+          branches={branches}
+          recentBases={settings.recentBases}
+          baseTriggerRef={baseTrigger}
+          onRepo={(id) => session.activate(id, query)}
+          onQuery={setQuery}
+          onAddRepo={session.addRepo}
+          onPickRepo={session.pickRepo}
+          onRefresh={() => void session.refresh()}
+        />
         <span class="spacer" />
         <button class="search-field" aria-label="Search files and commands" title="Command palette" onClick={() => setDialog('palette')}>
           <Icon name="search" />
@@ -243,7 +240,7 @@ export function App({ session }: { session: Session }) {
           </button>
         )}
       </header>
-      {!agentMode && branches?.stack && branches.stack.length >= 2 && (
+      {branches?.stack && branches.stack.length >= 2 && (
         <StackBar layers={branches.stack} defaultBase={branches.defaultBase} query={query} onQuery={setQuery} />
       )}
       {agentError && <div class="banner" role="alert">{agentError}</div>}

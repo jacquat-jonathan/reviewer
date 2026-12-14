@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import http from 'node:http';
 import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -29,6 +30,23 @@ class HttpError extends Error {
   constructor(public status: number, message: string, public code = 'invalid_request') {
     super(message);
   }
+}
+
+function pickFolderMacOs(): Promise<string | null> {
+  return new Promise((ok, fail) => {
+    execFile(
+      'osascript',
+      ['-e', 'POSIX path of (choose folder with prompt "Select a Git repository")'],
+      (err, stdout, stderr) => {
+        if (err) {
+          if (stderr.includes('-128') || /user cancel/i.test(stderr)) return ok(null);
+          return fail(new HttpError(500, stderr.trim() || err.message, 'picker_error'));
+        }
+        const raw = stdout.trim();
+        ok(raw.length > 1 ? raw.replace(/\/+$/, '') : raw || null);
+      },
+    );
+  });
 }
 
 const MIME: Record<string, string> = {
@@ -92,7 +110,7 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions, age
     const mode = url.searchParams.get('mode') ?? 'uncommitted';
     const base = url.searchParams.get('base') ?? undefined;
     const head = url.searchParams.get('head') ?? undefined;
-    if (mode === 'uncommitted') return { mode };
+    if (mode === 'uncommitted') return head ? { mode, head } : { mode };
     if (mode !== 'branch') throw new HttpError(400, 'Unknown review mode');
     if (!base) throw new HttpError(400, 'A base branch is required in branch mode');
     return head ? { mode, base, head } : { mode, base };
@@ -130,6 +148,14 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions, age
     if (!pathname.startsWith('/api/')) return serveStatic(pathname, res);
 
     if (pathname.startsWith('/api/agent/')) return agentRoutes.protocol(req, res, url);
+
+    if (pathname === '/api/repos/pick' && method === 'POST') {
+      if (process.platform !== 'darwin') {
+        throw new HttpError(501, 'Folder picker is only supported on macOS', 'not_implemented');
+      }
+      const picked = await pickFolderMacOs();
+      return send(res, 200, { path: picked });
+    }
 
     if (pathname === '/api/repos') {
       if (method === 'GET') return send(res, 200, registry.list());

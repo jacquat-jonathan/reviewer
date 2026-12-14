@@ -13,7 +13,7 @@ const file: FileDiff = {
 };
 const ctx = {
   comments: [], draft: null, textDrafts: {}, openTextDraft() {}, setTextDraft() {}, cancelTextDraft() {}, beginDraft() {}, setDraftText() {}, cancelDraft() {},
-  async submitDraft() { return true; }, async addFileComment() { return true; }, async editComment() { return true; },
+  async submitDraft() { return true; }, async addFileComment() { return true; }, async editComment() { return true; }, async replyTo() { return true; },
   async deleteComment() { return true; }, async changeStatus() { return true; },
 } satisfies ReviewCtx;
 

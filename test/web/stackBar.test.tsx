@@ -18,7 +18,13 @@ describe('StackBar', () => {
       <StackBar layers={layers} defaultBase="main" query={{ mode: 'uncommitted' }} onQuery={onQuery} />,
     );
     fireEvent.click(screen.getByRole('button', { name: /feat\/1-types/ }));
-    expect(onQuery).toHaveBeenCalledWith({ mode: 'branch', base: 'main', head: 'feat/1-types' });
+    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'uncommitted', head: 'feat/1-types' });
+
+    view.rerender(
+      <StackBar layers={layers} defaultBase="main" query={{ mode: 'branch', base: 'main' }} onQuery={onQuery} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /feat\/1-types/ }));
+    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'main', head: 'feat/1-types' });
 
     // The top layer is not checked out: the full stack runs to it, past the current branch.
     fireEvent.click(screen.getByRole('button', { name: 'Full stack' }));
@@ -45,12 +51,20 @@ describe('StackBar', () => {
     // Non-Alt keys and non-arrow keys are ignored
     fireEvent.keyDown(document, { key: 'ArrowRight' });
     fireEvent.keyDown(document, { key: 'a', altKey: true });
-    expect(onQuery).toHaveBeenCalledTimes(4);
+    expect(onQuery).toHaveBeenCalledTimes(5);
 
-    // Stepping when no layer is active starts from current layer
+    // Stepping when no layer is active starts from current layer, keeping the uncommitted scope
     view.rerender(<StackBar layers={layers} defaultBase={null} query={{ mode: 'uncommitted' }} onQuery={onQuery} />);
     fireEvent.keyDown(document, { key: 'ArrowRight', altKey: true });
-    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'feat/2-api', head: 'feat/3-ui' });
+    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'uncommitted', head: 'feat/3-ui' });
+
+    // Uncommitted scope on a layer: stepping stays uncommitted
+    view.rerender(
+      <StackBar layers={layers} defaultBase="main" query={{ mode: 'uncommitted', head: 'feat/2-api' }} onQuery={onQuery} />,
+    );
+    expect(screen.getByRole('button', { name: /feat\/2-api/ }).getAttribute('aria-current')).toBe('step');
+    fireEvent.keyDown(document, { key: 'ArrowLeft', altKey: true });
+    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'uncommitted', head: 'feat/1-types' });
   });
 
   it('ignores Alt+Arrow while typing in a field', () => {
