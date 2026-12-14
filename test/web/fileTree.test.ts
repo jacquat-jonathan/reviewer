@@ -37,3 +37,16 @@ describe('buildFileTree', () => {
     expect(collectFolderPaths(tree)).toEqual(['src', 'src/domain', 'src/app']);
   });
 });
+
+describe('tree order', () => {
+  it('lists files and folders in the order of the diff, and keeps a lone top folder', () => {
+    const tree = buildFileTree([
+      { f: f('README.md'), i: 0, isViewed: false },
+      { f: f('src/a.ts'), i: 1, isViewed: false },
+      { f: f('vite.config.ts'), i: 2, isViewed: false },
+    ]);
+    expect(tree.map((n) => n.name)).toEqual(['README.md', 'src', 'vite.config.ts']);
+    const lone = buildFileTree([{ f: f('src/a/b.ts'), i: 0, isViewed: false }]);
+    expect(lone).toMatchObject([{ kind: 'folder', name: 'src/a', children: [{ kind: 'file', name: 'b.ts' }] }]);
+  });
+});

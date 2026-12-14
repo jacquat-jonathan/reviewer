@@ -68,12 +68,12 @@ export function Toolbar(props: {
     if (recent.length > 0) {
       groups.push({ label: 'Recent', options: recent.map((b) => ({ value: b, label: b, badge: badge(b) })) });
     }
-    if (branches.local.length > 0) {
-      groups.push({ label: 'Local', options: branches.local.map((b) => ({ value: b, label: b, badge: badge(b) })) });
-    }
-    if (branches.remote.length > 0) {
-      groups.push({ label: 'Remote', options: branches.remote.map((b) => ({ value: b, label: b, badge: badge(b) })) });
-    }
+    // A recent base is listed once, under Recent, so the menu never marks two rows as the selected one.
+    const rest = (list: string[]) => list.filter((b) => !recent.includes(b));
+    const local = rest(branches.local);
+    const remote = rest(branches.remote);
+    if (local.length > 0) groups.push({ label: 'Local', options: local.map((b) => ({ value: b, label: b, badge: badge(b) })) });
+    if (remote.length > 0) groups.push({ label: 'Remote', options: remote.map((b) => ({ value: b, label: b, badge: badge(b) })) });
     return groups;
   }, [branches, recentBases]);
 

@@ -26,6 +26,8 @@ type MutableFolder = {
   name: string;
   folders: Map<string, MutableFolder>;
   files: FileNode[];
+  /** Files and folders in the order they first appear in the diff, so the tree reads in the diff's order. */
+  order: (FileNode | MutableFolder)[];
 };
 
 function compactAndFinalize(folder: MutableFolder): FolderNode {
@@ -36,8 +38,9 @@ function compactAndFinalize(folder: MutableFolder): FolderNode {
     name = `${name}/${only.name}`;
     current = only;
   }
-  const childFolders = [...current.folders.values()].map(compactAndFinalize);
-  const children: TreeNode[] = [...childFolders, ...current.files];
+  const finalized = new Map([...current.folders.values()].map((sub) => [sub, compactAndFinalize(sub)]));
+  const childFolders = [...finalized.values()];
+  const children: TreeNode[] = current.order.map((entry) => ('kind' in entry ? entry : finalized.get(entry)!));
   let fileCount = current.files.length;
   let viewedCount = current.files.filter((n) => n.item.isViewed).length;
   let commentCount = current.files.reduce((sum, n) => sum + n.commentCount, 0);
@@ -51,7 +54,7 @@ function compactAndFinalize(folder: MutableFolder): FolderNode {
 
 /** Build a nested, single-child-compacted folder tree from diff items. */
 export function buildFileTree(items: TreeItem[], commentCounts: Record<string, number> = {}): TreeNode[] {
-  const root: MutableFolder = { path: '', name: '', folders: new Map(), files: [] };
+  const root: MutableFolder = { path: '', name: '', folders: new Map(), files: [], order: [] };
   for (const item of items) {
     const parts = item.f.path.split('/');
     const fileName = parts.pop()!;
@@ -61,14 +64,18 @@ export function buildFileTree(items: TreeItem[], commentCounts: Record<string, n
       prefix = prefix ? `${prefix}/${part}` : part;
       let next = cursor.folders.get(part);
       if (!next) {
-        next = { path: prefix, name: part, folders: new Map(), files: [] };
+        next = { path: prefix, name: part, folders: new Map(), files: [], order: [] };
         cursor.folders.set(part, next);
+        cursor.order.push(next);
       }
       cursor = next;
     }
-    cursor.files.push({ kind: 'file', item, name: fileName, commentCount: commentCounts[item.f.path] ?? 0 });
+    const file: FileNode = { kind: 'file', item, name: fileName, commentCount: commentCounts[item.f.path] ?? 0 };
+    cursor.files.push(file);
+    cursor.order.push(file);
   }
-  return [...[...root.folders.values()].map(compactAndFinalize), ...root.files];
+  // The root itself is never compacted: a lone top folder stays a folder.
+  return root.order.map((entry) => ('kind' in entry ? entry : compactAndFinalize(entry)));
 }
 
 /** Collect every folder path in a subtree (including the node itself if it is a folder). */

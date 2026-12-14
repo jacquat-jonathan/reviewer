@@ -176,6 +176,15 @@ export function App({ session }: { session: Session }) {
     <div class="app">
       <header class="topbar">
         <span class="title">Reviewer</span>
+        <button
+          class="icon-button"
+          aria-label="File sidebar"
+          aria-pressed={!settings.sidebarCollapsed}
+          title={`${settings.sidebarCollapsed ? 'Show' : 'Hide'} the file sidebar ([)`}
+          onClick={() => updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed })}
+        >
+          <Icon name="sidebar" />
+        </button>
         {agentMode ? (
           <>
             <span class="agent-status">Agent review {agent?.closed ? '· closed' : agent?.activeBatchId ? '· waiting for agent' : '· ready for feedback'}</span>
