@@ -25,6 +25,10 @@ export function ShortcutsDialog(props: { commands: Command[]; onClose: () => voi
           </dl>
         </section>
       ))}
+      <section>
+        <h3 class="setting-group">AI Agents (MCP)</h3>
+        <p class="help-text">Connect Claude Code, OpenCode, or Antigravity via <code>review mcp</code>. See <code>docs/agents.md</code> for setup.</p>
+      </section>
       <p class="setting-hint">Shortcuts pause while you type in a field. Escape closes any dialog.</p>
     </Modal>
   );

@@ -6,6 +6,7 @@ import { StackBar } from './components/StackBar';
 import { CommentThread } from './components/CommentThread';
 import { DiffView } from './components/DiffView';
 import { PromptDialog } from './components/PromptDialog';
+import { SendBatchDialog } from './components/SendBatchDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { buildCommands, keyLabel, paletteItems, useShortcuts } from './commands';
@@ -123,7 +124,7 @@ export function App({ session }: { session: Session }) {
   const baseTrigger = useRef<HTMLButtonElement>(null);
   const { layout } = settings;
   const setLayout = (l: Layout) => updateSettings({ layout: l });
-  const [dialog, setDialog] = useState<'prompt' | 'settings' | 'shortcuts' | 'palette' | null>(null);
+  const [dialog, setDialog] = useState<'prompt' | 'send-batch' | 'settings' | 'shortcuts' | 'palette' | null>(null);
   const [showResolved, setShowResolved] = useState(false);
   useEffect(() => {
     const off = session.subscribeSelector(
@@ -232,7 +233,7 @@ export function App({ session }: { session: Session }) {
         {agentMode ? (
           <>
             <button disabled={!agent || agent.closed || agentBusy} onClick={() => void session.closeAgentReview()}>Close review</button>
-            <button class="primary with-count" aria-label={`Send to agent (${open.length})`} disabled={!agent || agent.closed || !!agent.activeBatchId || agentBusy || open.length === 0} onClick={() => void session.sendToAgent()}>
+            <button class="primary with-count" aria-label={`Send to agent (${open.length})`} disabled={!agent || agent.closed || !!agent.activeBatchId || agentBusy || open.length === 0} onClick={() => setDialog('send-batch')}>
               Send to agent <span class="count">{open.length}</span>
             </button>
           </>
@@ -257,6 +258,9 @@ export function App({ session }: { session: Session }) {
       <ReviewBody locked={agentMode && (!agent || agent.closed)} key={`${repoId}:${query.mode}:${query.base ?? ''}:${query.head ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} onShowResolved={setShowResolved} settings={settings} onSettings={updateSettings} agent={agent ?? undefined} />
       {preview !== null && (
         <PromptDialog text={preview} count={open.length} onCopy={copyPrompt} onClose={() => setDialog(null)} onEditTemplate={() => setDialog('settings')} />
+      )}
+      {dialog === 'send-batch' && (
+        <SendBatchDialog comments={open} busy={agentBusy} onSend={(ids) => session.sendToAgent(ids)} onClose={() => setDialog(null)} />
       )}
       {dialog === 'palette' && (
         <CommandPalette

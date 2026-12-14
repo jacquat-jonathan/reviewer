@@ -299,7 +299,8 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     },
     activate,
     refresh: load,
-    sendToAgent: () => agentAction(() => options.agent!.send(commentsForPrompt(state.data?.comments ?? []).map((comment) => comment.id))),
+    sendToAgent: (ids?: string[]) =>
+      agentAction(() => options.agent!.send(ids ?? commentsForPrompt(state.data?.comments ?? []).map((comment) => comment.id))),
     closeAgentReview: () => agentAction(() => options.agent!.close()),
     /** Resolves true when the repository was added, false when it failed (the error is shown). */
     addRepo: async (path: string): Promise<boolean> => {

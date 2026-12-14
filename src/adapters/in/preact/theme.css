@@ -99,6 +99,11 @@ button.with-label { display: inline-flex; align-items: center; gap: 6px; }
 .stack-step.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
 .stack-index, .stack-commits { font-size: 11px; color: var(--muted); }
 .stack-full { margin-left: auto; }
+.batch-list { display: flex; flex-direction: column; gap: 12px; max-height: 55vh; overflow: auto; }
+.batch-group-title { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; font-family: var(--code-font); }
+.batch-item { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); font-size: 13px; cursor: pointer; margin-bottom: 4px; }
+.batch-item input { margin-top: 2px; }
+.batch-item-text { white-space: pre-wrap; word-break: break-word; }
 .sidebar h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .file-filter { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .file-filter input[type='search'] { font: inherit; font-size: 14px; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }

@@ -31,6 +31,7 @@ it('keeps the capability in tab storage and sends only visible open comments', a
   expect(screen.queryByText('Copy as prompt (1)')).toBeNull(); expect(screen.queryByLabelText('Repo')).toBeNull();
   api.inspect.mockResolvedValue({ ...agent, activeBatchId: 'batch' });
   fireEvent.click(screen.getByRole('button', { name: 'Send to agent (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send batch (1)' }));
   await waitFor(() => expect(api.send).toHaveBeenCalledWith(['one']));
   await screen.findByText(/waiting for agent/);
   expect((screen.getByRole('button', { name: 'Send to agent (1)' }) as HTMLButtonElement).disabled).toBe(true);
@@ -40,6 +41,7 @@ it('shows an error for a failed send, allows retry, and renders closed reviews r
   await screen.findByText('Feedback');
   api.send.mockRejectedValueOnce(new Error('Network failed'));
   fireEvent.click(screen.getByRole('button', { name: 'Send to agent (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send batch (1)' }));
   await screen.findByRole('alert'); expect(screen.getByRole('alert').textContent).toContain('Network failed');
   api.inspect.mockResolvedValue({ ...agent, closed: true });
   fireEvent.click(screen.getByText('Close review'));
