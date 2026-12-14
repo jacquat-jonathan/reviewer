@@ -42,10 +42,16 @@ export function isRepos(value: unknown): value is RepoInfo[] {
   return Array.isArray(value) && value.every(isRepo);
 }
 
+function isStackLayer(value: unknown): boolean {
+  return isRecord(value) && isNonemptyString(value.name) && isNonemptyString(value.base)
+    && isCount(value.commits) && typeof value.current === 'boolean';
+}
+
 export function isBranches(value: unknown): value is Branches {
   return isRecord(value) && Array.isArray(value.local) && value.local.every(isNonemptyString)
     && Array.isArray(value.remote) && value.remote.every(isNonemptyString)
-    && (value.defaultBase === null || isNonemptyString(value.defaultBase));
+    && (value.defaultBase === null || isNonemptyString(value.defaultBase))
+    && (value.stack === undefined || (Array.isArray(value.stack) && value.stack.every(isStackLayer)));
 }
 
 export function isRegistered(value: unknown): value is { id: string } {

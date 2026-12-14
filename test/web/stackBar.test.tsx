@@ -1,0 +1,45 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { StackBar } from '../../src/adapters/in/preact/components/StackBar';
+
+afterEach(cleanup);
+
+describe('StackBar', () => {
+  const layers = [
+    { name: 'feat/1-types', base: 'main', commits: 1, current: false },
+    { name: 'feat/2-api', base: 'feat/1-types', commits: 2, current: true },
+    { name: 'feat/3-ui', base: 'feat/2-api', commits: 1, current: false },
+  ];
+
+  it('selects individual layers, full stack, and steps with Alt+Arrow keys', () => {
+    const onQuery = vi.fn();
+    const view = render(
+      <StackBar layers={layers} defaultBase="main" query={{ mode: 'uncommitted' }} onQuery={onQuery} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /feat\/1-types/ }));
+    expect(onQuery).toHaveBeenCalledWith({ mode: 'branch', base: 'main', head: 'feat/1-types' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full stack' }));
+    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'main' });
+
+    view.rerender(
+      <StackBar layers={layers} defaultBase="main" query={{ mode: 'branch', base: 'main', head: 'feat/1-types' }} onQuery={onQuery} />,
+    );
+    fireEvent.keyDown(document, { key: 'ArrowRight', altKey: true });
+    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'feat/1-types', head: 'feat/2-api' });
+
+    fireEvent.keyDown(document, { key: 'ArrowLeft', altKey: true });
+    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'main', head: 'feat/1-types' });
+
+    // Non-Alt keys and non-arrow keys are ignored
+    fireEvent.keyDown(document, { key: 'ArrowRight' });
+    fireEvent.keyDown(document, { key: 'a', altKey: true });
+    expect(onQuery).toHaveBeenCalledTimes(4);
+
+    // Stepping when no layer is active starts from current layer
+    view.rerender(<StackBar layers={layers} defaultBase={null} query={{ mode: 'uncommitted' }} onQuery={onQuery} />);
+    fireEvent.keyDown(document, { key: 'ArrowRight', altKey: true });
+    expect(onQuery).toHaveBeenLastCalledWith({ mode: 'branch', base: 'feat/2-api', head: 'feat/3-ui' });
+  });
+});
