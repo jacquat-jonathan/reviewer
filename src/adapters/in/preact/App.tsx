@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Query } from '../../../application/review-model';
 import { CommentBox } from './components/CommentBox';
 import { Toolbar } from './components/Toolbar';
@@ -119,6 +119,7 @@ function ReviewBody({ session, locked, showResolved, onShowResolved, settings, o
 export function App({ session }: { session: Session }) {
   const [, render] = useState(0);
   const [settings, updateSettings] = useSettings();
+  const baseTrigger = useRef<HTMLButtonElement>(null);
   const { layout } = settings;
   const setLayout = (l: Layout) => updateSettings({ layout: l });
   const [dialog, setDialog] = useState<'prompt' | 'settings' | 'shortcuts' | 'palette' | null>(null);
@@ -166,7 +167,7 @@ export function App({ session }: { session: Session }) {
     openPalette: () => setDialog('palette'),
     toggleLayout: () => setLayout(layout === 'split' ? 'unified' : 'split'),
     toggleSidebar: () => updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed }),
-    pickBase: !agentMode && query.mode === 'branch' ? () => document.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Base"]')?.click() : null,
+    pickBase: !agentMode && query.mode === 'branch' ? () => baseTrigger.current?.click() : null,
     refresh: () => void session.refresh(),
   });
   useShortcuts(commands);
@@ -188,6 +189,7 @@ export function App({ session }: { session: Session }) {
             query={query}
             branches={branches}
             recentBases={settings.recentBases}
+            baseTriggerRef={baseTrigger}
             onRepo={(id) => session.activate(id, query)}
             onQuery={setQuery}
             onAddRepo={session.addRepo}

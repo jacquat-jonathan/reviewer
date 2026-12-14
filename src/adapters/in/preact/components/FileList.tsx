@@ -176,7 +176,8 @@ export function FileList(props: {
   const { files, comments, viewed, hideViewed = false, mode = 'flat', sidebarWidth = SIDEBAR_DEFAULT } = props;
   const [filter, setFilter] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const draggingRef = useRef(false);
+  // The width being dragged: shown live through the CSS variable, saved once on release.
+  const dragWidthRef = useRef<number | null>(null);
   const current = useCurrentFile(files);
   const done = files.filter((f) => viewed[f.path] === f.hash).length;
   const trimmedFilter = filter.trim();
@@ -211,84 +212,87 @@ export function FileList(props: {
     });
   };
 
-  const applyWidth = (w: number) => props.onSidebarWidth?.(clampSidebarWidth(w, window.innerWidth));
+  const clampToViewport = (w: number) => clampSidebarWidth(w, window.innerWidth);
+  const applyWidth = (w: number) => props.onSidebarWidth?.(clampToViewport(w));
 
   return (
     <nav class="sidebar">
-      <div class="sidebar-head">
-        <h3>{files.length} changed file{files.length === 1 ? '' : 's'}</h3>
-        {props.onModeChange && (
-          <div class="seg sidebar-mode" role="group" aria-label="File list view">
-            <button type="button" class={mode === 'tree' ? 'on' : ''} onClick={() => props.onModeChange!('tree')}>Tree</button>
-            <button type="button" class={mode === 'flat' ? 'on' : ''} onClick={() => props.onModeChange!('flat')}>List</button>
-          </div>
-        )}
-      </div>
-      <div class="progress-row">
-        <div class="progress" role="progressbar" aria-label="Viewed files" aria-valuemin={0} aria-valuemax={files.length} aria-valuenow={done}>
-          <div class="progress-fill" style={{ width: `${files.length ? Math.round((done / files.length) * 100) : 0}%` }} />
+      <div class="sidebar-scroll">
+        <div class="sidebar-head">
+          <h3>{files.length} changed file{files.length === 1 ? '' : 's'}</h3>
+          {props.onModeChange && (
+            <div class="seg sidebar-mode" role="group" aria-label="File list view">
+              <button type="button" class={mode === 'tree' ? 'on' : ''} onClick={() => props.onModeChange!('tree')}>Tree</button>
+              <button type="button" class={mode === 'flat' ? 'on' : ''} onClick={() => props.onModeChange!('flat')}>List</button>
+            </div>
+          )}
         </div>
-        <span class="progress-text">{done} of {files.length} viewed</span>
-      </div>
-      <div class="file-filter">
-        <input
-          type="search"
-          placeholder="Filter files…"
-          aria-label="Filter files"
-          value={filter}
-          onInput={(e) => setFilter((e.target as HTMLInputElement).value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              setFilter('');
-              (e.target as HTMLInputElement).blur();
-            }
-          }}
-        />
-        {props.onHideViewed && (
-          <label class="check">
-            <input type="checkbox" checked={hideViewed} onChange={(e) => props.onHideViewed!((e.target as HTMLInputElement).checked)} />
-            Hide viewed
-          </label>
-        )}
-        {props.onShowResolved && (
-          <label class="check">
-            <input type="checkbox" checked={!!props.showResolved} onChange={(e) => props.onShowResolved!((e.target as HTMLInputElement).checked)} />
-            Show resolved
-          </label>
-        )}
-      </div>
-      {shown.length === 0 && files.length > 0 && (
-        <div class="file-filter-empty">{trimmedFilter ? 'No files match.' : 'All files viewed.'}</div>
-      )}
-      {mode === 'tree' ? (
-        <div class="file-tree">
-          <TreeNodes
-            nodes={tree}
-            collapsed={collapsed}
-            forceExpanded={trimmedFilter.length > 0}
-            onToggleFolder={toggleFolder}
-            current={current}
-            locked={props.locked}
-            onViewed={props.onViewed}
+        <div class="progress-row">
+          <div class="progress" role="progressbar" aria-label="Viewed files" aria-valuemin={0} aria-valuemax={files.length} aria-valuenow={done}>
+            <div class="progress-fill" style={{ width: `${files.length ? Math.round((done / files.length) * 100) : 0}%` }} />
+          </div>
+          <span class="progress-text">{done} of {files.length} viewed</span>
+        </div>
+        <div class="file-filter">
+          <input
+            type="search"
+            placeholder="Filter files…"
+            aria-label="Filter files"
+            value={filter}
+            onInput={(e) => setFilter((e.target as HTMLInputElement).value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setFilter('');
+                (e.target as HTMLInputElement).blur();
+              }
+            }}
           />
+          {props.onHideViewed && (
+            <label class="check">
+              <input type="checkbox" checked={hideViewed} onChange={(e) => props.onHideViewed!((e.target as HTMLInputElement).checked)} />
+              Hide viewed
+            </label>
+          )}
+          {props.onShowResolved && (
+            <label class="check">
+              <input type="checkbox" checked={!!props.showResolved} onChange={(e) => props.onShowResolved!((e.target as HTMLInputElement).checked)} />
+              Show resolved
+            </label>
+          )}
         </div>
-      ) : (
-        groupByFolder(shown).map(({ folder, items }) => (
-          <div key={folder} class="file-folder">
-            {folder && <div class="file-group" title={folder}><Icon name="folder" size={14} />{folder}</div>}
-            {items.map((item) => (
-              <FileRow
-                key={item.f.path}
-                item={item}
-                commentCount={commentCounts[item.f.path] ?? 0}
-                isCurrent={current === item.i}
-                locked={props.locked}
-                onViewed={props.onViewed}
-              />
-            ))}
+        {shown.length === 0 && files.length > 0 && (
+          <div class="file-filter-empty">{trimmedFilter ? 'No files match.' : 'All files viewed.'}</div>
+        )}
+        {mode === 'tree' ? (
+          <div class="file-tree">
+            <TreeNodes
+              nodes={tree}
+              collapsed={collapsed}
+              forceExpanded={trimmedFilter.length > 0}
+              onToggleFolder={toggleFolder}
+              current={current}
+              locked={props.locked}
+              onViewed={props.onViewed}
+            />
           </div>
-        ))
-      )}
+        ) : (
+          groupByFolder(shown).map(({ folder, items }) => (
+            <div key={folder} class="file-folder">
+              {folder && <div class="file-group" title={folder}><Icon name="folder" size={14} />{folder}</div>}
+              {items.map((item) => (
+                <FileRow
+                  key={item.f.path}
+                  item={item}
+                  commentCount={commentCounts[item.f.path] ?? 0}
+                  isCurrent={current === item.i}
+                  locked={props.locked}
+                  onViewed={props.onViewed}
+                />
+              ))}
+            </div>
+          ))
+        )}
+      </div>
       {props.onSidebarWidth && (
         <div
           class="sidebar-resizer"
@@ -302,15 +306,19 @@ export function FileList(props: {
           title="Drag to resize sidebar (double-click to reset)"
           onDblClick={() => applyWidth(SIDEBAR_DEFAULT)}
           onPointerDown={(e) => {
-            draggingRef.current = true;
+            dragWidthRef.current = sidebarWidth;
             (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
           }}
           onPointerMove={(e) => {
-            if (draggingRef.current) applyWidth(e.clientX);
+            if (dragWidthRef.current === null) return;
+            dragWidthRef.current = clampToViewport(e.clientX);
+            document.documentElement.style.setProperty('--sidebar-w', `${dragWidthRef.current}px`);
           }}
           onPointerUp={(e) => {
-            draggingRef.current = false;
+            const width = dragWidthRef.current;
+            dragWidthRef.current = null;
             (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+            if (width !== null && width !== sidebarWidth) applyWidth(width);
           }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowLeft') { e.preventDefault(); applyWidth(sidebarWidth - 16); }
