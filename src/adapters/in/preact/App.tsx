@@ -11,7 +11,7 @@ import { buildCommands, keyLabel, paletteItems, useShortcuts } from './commands'
 import { CommandPalette } from './components/CommandPalette';
 import { FileList } from './components/FileList';
 import { Icon } from './components/Icon';
-import { promptOptions, useSettings, type Layout, type Settings } from './settings';
+import { promptOptions, recordRecentBase, useSettings, type Layout, type Settings } from './settings';
 import { ReviewContext, type ReviewCtx } from './review-context';
 import type { Session } from '../../../application/session';
 import { reviewViewModel } from './view-model';
@@ -73,6 +73,10 @@ function ReviewBody({ session, locked, showResolved, onShowResolved, settings, o
           onHideViewed={(hideViewed) => onSettings({ hideViewed })}
           showResolved={showResolved}
           onShowResolved={onShowResolved}
+          mode={settings.fileListMode}
+          onModeChange={(fileListMode) => onSettings({ fileListMode })}
+          sidebarWidth={settings.sidebarWidth}
+          onSidebarWidth={(sidebarWidth) => onSettings({ sidebarWidth })}
           locked={locked}
         />
         {/* A closed review is read-only; its filters in the sidebar keep working. */}
@@ -144,6 +148,9 @@ export function App({ session }: { session: Session }) {
   const copyPrompt = () => session.copyPrompt((text) => navigator.clipboard.writeText(text), promptOptions(settings));
   const preview = dialog === 'prompt' ? session.promptPreview(promptOptions(settings)) : null;
   const setQuery = (next: Query) => {
+    if (next.mode === 'branch' && next.base) {
+      updateSettings({ recentBases: recordRecentBase(settings.recentBases, next.base) });
+    }
     if (repoId) session.activate(repoId, next);
   };
   const commands = buildCommands({
@@ -158,6 +165,8 @@ export function App({ session }: { session: Session }) {
     openShortcuts: () => setDialog('shortcuts'),
     openPalette: () => setDialog('palette'),
     toggleLayout: () => setLayout(layout === 'split' ? 'unified' : 'split'),
+    toggleSidebar: () => updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed }),
+    pickBase: !agentMode && query.mode === 'branch' ? () => document.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Base"]')?.click() : null,
     refresh: () => void session.refresh(),
   });
   useShortcuts(commands);
@@ -178,6 +187,7 @@ export function App({ session }: { session: Session }) {
             branch={data?.branch}
             query={query}
             branches={branches}
+            recentBases={settings.recentBases}
             onRepo={(id) => session.activate(id, query)}
             onQuery={setQuery}
             onAddRepo={session.addRepo}

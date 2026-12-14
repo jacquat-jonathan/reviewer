@@ -98,7 +98,7 @@ describe('settings dialog', () => {
     fireEvent.input(screen.getByLabelText('Text before the prompt'), { target: { value: 'Be brief.' } });
     fireEvent.input(screen.getByLabelText('Text after the prompt'), { target: { value: 'Run tests.' } });
     fireEvent.click(screen.getByLabelText('Quote the commented code'));
-    expect(loadSettings()).toEqual({ theme: 'dark', layout: 'split', fontSize: 18, tabSize: 8, wrap: true, highlight: false, collapseViewed: false, hideViewed: false, promptBefore: 'Be brief.', promptAfter: 'Run tests.', promptCode: false });
+    expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark', layout: 'split', fontSize: 18, tabSize: 8, wrap: true, highlight: false, collapseViewed: false, hideViewed: false, promptBefore: 'Be brief.', promptAfter: 'Run tests.', promptCode: false });
     expect(root.dataset).toMatchObject({ wrap: 'on', highlight: 'off' });
     fireEvent.click(screen.getByText('Reset to defaults'));
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);

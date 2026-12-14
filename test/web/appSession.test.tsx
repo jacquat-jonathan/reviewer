@@ -24,7 +24,7 @@ it('renders and acts through an injected session', async () => {
   } satisfies SessionClient;
   render(<App session={createSession(client)} />);
   await screen.findByText('No changes to review.');
-  expect((screen.getByLabelText('Repo') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Example');
+  expect(screen.getByRole('combobox', { name: 'Repo' }).textContent).toContain('Example');
   expect(screen.getByTitle('Current branch').textContent).toBe('main');
   fireEvent.click(screen.getByRole('button', { name: 'General comment' }));
   fireEvent.input(screen.getByPlaceholderText(/Write a comment/), { target: { value: 'Review text' } });
@@ -54,14 +54,17 @@ it('shows the active review draft when switching quickly between repositories wi
   await screen.findByText('code');
   fireEvent.click(screen.getByRole('button', { name: 'Comment on whole file' }));
   fireEvent.input(screen.getByPlaceholderText(/Write a comment/), { target: { value: 'draft A' } });
-  fireEvent.change(screen.getByLabelText('Repo'), { target: { value: 'b' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'Repo' }));
+  fireEvent.click(screen.getByRole('option', { name: /B/ }));
   await waitFor(() => expect(client.diff).toHaveBeenCalledWith('b', expect.anything()));
   await screen.findByText('code');
   fireEvent.click(screen.getByRole('button', { name: 'Comment on whole file' }));
   fireEvent.input(screen.getByPlaceholderText(/Write a comment/), { target: { value: 'draft B' } });
-  fireEvent.change(screen.getByLabelText('Repo'), { target: { value: 'a' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'Repo' }));
+  fireEvent.click(screen.getByRole('option', { name: /A/ }));
   await waitFor(() => expect((screen.getByPlaceholderText(/Write a comment/) as HTMLTextAreaElement).value).toBe('draft A'));
-  fireEvent.change(screen.getByLabelText('Repo'), { target: { value: 'b' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'Repo' }));
+  fireEvent.click(screen.getByRole('option', { name: /B/ }));
   await waitFor(() => expect((screen.getByPlaceholderText(/Write a comment/) as HTMLTextAreaElement).value).toBe('draft B'));
 });
 
