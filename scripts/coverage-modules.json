@@ -37,6 +37,7 @@
   "server": [
     "src/bootstrap/server.ts",
     "src/adapters/in/http/server.ts",
+    "src/adapters/out/os/folder-picker.ts",
     "src/adapters/in/cli/review-cli.ts",
     "src/adapters/out/local/review-runtime.ts",
     "src/bootstrap/cli.ts",

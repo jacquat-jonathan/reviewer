@@ -11,6 +11,7 @@ import { createAgentReviews } from '../application/agent-review';
 import { reanchor } from '../domain/anchor';
 import { createAgentReviewStorage } from '../adapters/out/filesystem/agent-store';
 import { parseDiff } from '../adapters/out/git/parse';
+import { folderPicker, type PickFolder } from '../adapters/out/os/folder-picker';
 
 export function createApp(opts: {
   dataDir: string;
@@ -18,6 +19,7 @@ export function createApp(opts: {
   storage?: ReviewStorage;
   startWatch?: StartWatch;
   agentWaitMs?: number;
+  pickFolder?: PickFolder | null;
 }) {
   const webDir = opts.webDir ?? resolve(import.meta.dirname, '../../dist/web');
   const reviews = createReviewUseCases(reviewGit, opts.storage ?? createStore(opts.dataDir), () => ({
@@ -42,5 +44,8 @@ export function createApp(opts: {
     digest: token => createHash('sha256').update(token).digest('hex'),
     waitMs: opts.agentWaitMs,
   });
-  return createHttpServer({ webDir, reviews, registry, subscriptions, agentReviews });
+  return createHttpServer({
+    webDir, reviews, registry, subscriptions, agentReviews,
+    pickFolder: opts.pickFolder === undefined ? folderPicker() : opts.pickFolder,
+  });
 }

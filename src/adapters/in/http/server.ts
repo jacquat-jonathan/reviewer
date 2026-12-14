@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process';
 import http from 'node:http';
+import type { PickFolder } from '../../out/os/folder-picker';
 import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
@@ -32,34 +32,19 @@ class HttpError extends Error {
   }
 }
 
-function pickFolderMacOs(): Promise<string | null> {
-  return new Promise((ok, fail) => {
-    execFile(
-      'osascript',
-      ['-e', 'POSIX path of (choose folder with prompt "Select a Git repository")'],
-      (err, stdout, stderr) => {
-        if (err) {
-          if (stderr.includes('-128') || /user cancel/i.test(stderr)) return ok(null);
-          return fail(new HttpError(500, stderr.trim() || err.message, 'picker_error'));
-        }
-        const raw = stdout.trim();
-        ok(raw.length > 1 ? raw.replace(/\/+$/, '') : raw || null);
-      },
-    );
-  });
-}
-
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon',
 };
 
-export function createHttpServer({ webDir, reviews, registry, subscriptions, agentReviews }: {
+export function createHttpServer({ webDir, reviews, registry, subscriptions, agentReviews, pickFolder = null }: {
   webDir: string;
   reviews: ReturnType<typeof createReviewUseCases>;
   registry: RepositoryRegistry;
   subscriptions: ReturnType<typeof createSubscriptions>;
   agentReviews: ReturnType<typeof createAgentReviews>;
+  /** The native folder dialog for adding a repository; null where the platform has none. */
+  pickFolder?: PickFolder | null;
 }) {
   async function subscribe(repo: RepoInfo, res: http.ServerResponse) {
     try {
@@ -150,10 +135,13 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions, age
     if (pathname.startsWith('/api/agent/')) return agentRoutes.protocol(req, res, url);
 
     if (pathname === '/api/repos/pick' && method === 'POST') {
-      if (process.platform !== 'darwin') {
-        throw new HttpError(501, 'Folder picker is only supported on macOS', 'not_implemented');
+      if (!pickFolder) throw new HttpError(501, 'Folder picker is only supported on macOS', 'not_implemented');
+      let picked: string | null;
+      try {
+        picked = await pickFolder();
+      } catch (error) {
+        throw new HttpError(500, error instanceof Error ? error.message : String(error), 'picker_error');
       }
-      const picked = await pickFolderMacOs();
       return send(res, 200, { path: picked });
     }
 

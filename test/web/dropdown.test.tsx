@@ -64,3 +64,18 @@ it('keeps the typed search when its options change while open', () => {
   expect((screen.getByRole('searchbox', { name: 'Search Base' }) as HTMLInputElement).value).toBe('feat');
   expect(screen.getAllByRole('option')).toHaveLength(1);
 });
+
+it('opens with Enter or Space, and closes from its trigger', () => {
+  const groups = [{ options: [{ value: 'a', label: 'a' }, { value: 'b', label: 'b' }] }];
+  render(<Dropdown label="Repo" value="b" groups={groups} onChange={vi.fn()} />);
+  const trigger = screen.getByRole('combobox', { name: 'Repo' });
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  expect(trigger.getAttribute('aria-controls')).toBeTruthy();
+  fireEvent.click(trigger);
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.keyDown(trigger, { key: ' ' });
+  expect(screen.getByRole('listbox')).toBeTruthy();
+  fireEvent.keyDown(trigger, { key: 'x' });
+  expect(screen.getByRole('listbox')).toBeTruthy();
+});
