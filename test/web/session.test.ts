@@ -464,4 +464,43 @@ describe('reading working-tree files', () => {
     session.dispose();
     expect(await session.loadFileLines!('x.ts')).toBeNull();
   });
+
+  it('opens the folder picker and reports a failure, without one where the client has none', async () => {
+    const { client, session } = setup();
+    expect(await session.pickRepo()).toBeNull();
+    const pickRepo = vi.fn().mockResolvedValueOnce({ path: '/repo' }).mockRejectedValueOnce(new Error('denied'));
+    const picking = createSession({ ...client, pickRepo });
+    expect(await picking.pickRepo()).toBe('/repo');
+    expect(await picking.pickRepo()).toBeNull();
+    expect(picking.getState().error).toBe('denied');
+    picking.dispose();
+    expect(await picking.pickRepo()).toBeNull();
+    expect(pickRepo).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds a reply at its parent location and clears its draft once saved', async () => {
+    const { client, session } = setup();
+    session.activate('a', { mode: 'uncommitted' });
+    await vi.waitFor(() => expect(session.getState().data).not.toBeNull());
+    const parent = { id: 'p', scope: 'file' as const, path: 'a.ts', text: 'Why?', status: 'answered' as const, outdated: false, createdAt: '2026-01-01' };
+    session.openTextDraft('reply:p');
+    session.setTextDraft('reply:p', 'Because');
+    expect(await session.replyTo(parent, 'Because')).toBe(true);
+    expect(client.addComment).toHaveBeenCalledWith('a', { mode: 'uncommitted' }, { scope: 'file', text: 'Because', anchor: undefined, path: 'a.ts', parentId: 'p' });
+    expect(session.getState().textDrafts['reply:p']).toBeUndefined();
+  });
+
+  it('reads a layer file at its ref in branch mode and from the working tree otherwise', async () => {
+    const { client } = setup();
+    const fileLines = vi.fn().mockResolvedValue({ lines: ['x'] });
+    const session = createSession({ ...client, fileLines });
+    session.activate('a', { mode: 'branch', base: 'main', head: 'feat/1' });
+    await vi.waitFor(() => expect(session.getState().data).not.toBeNull());
+    await session.loadFileLines!('x.ts');
+    expect(fileLines).toHaveBeenLastCalledWith('a', 'x.ts', 'feat/1');
+    session.activate('a', { mode: 'uncommitted', head: 'feat/1' });
+    await vi.waitFor(() => expect(session.getState().query.mode).toBe('uncommitted'));
+    await session.loadFileLines!('x.ts');
+    expect(fileLines).toHaveBeenLastCalledWith('a', 'x.ts');
+  });
 });

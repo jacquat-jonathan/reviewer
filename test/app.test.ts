@@ -77,6 +77,35 @@ describe('app', () => {
     expect((await api(`/api/repos/${id}/file`)).status).toBe(400);
   });
 
+  it('picks a folder through the injected dialog, and says so where there is none or it fails', async () => {
+    const picked = await setup(undefined, { pickFolder: async () => '/Users/me/project' });
+    expect(await picked.post('/api/repos/pick', {})).toEqual({ status: 200, body: { path: '/Users/me/project' } });
+    const cancelled = await setup(undefined, { pickFolder: async () => null });
+    expect(await cancelled.post('/api/repos/pick', {})).toEqual({ status: 200, body: { path: null } });
+    const failing = await setup(undefined, { pickFolder: async () => { throw new Error('not allowed'); } });
+    expect(await failing.post('/api/repos/pick', {})).toMatchObject({ status: 500, body: { error: 'not allowed', code: 'picker_error' } });
+    const none = await setup(undefined, { pickFolder: null });
+    expect(await none.post('/api/repos/pick', {})).toMatchObject({ status: 501, body: { code: 'not_implemented' } });
+  });
+
+  it('reviews a stack layer by its head, in both modes, and reads its files at that ref', async () => {
+    const s = await setup({ 'a.txt': 'one\n' });
+    await s.repo.git('checkout', '-b', 'feat/1');
+    await s.repo.write('a.txt', 'two\n');
+    await s.repo.git('commit', '-am', 'two');
+    await s.repo.git('checkout', '-b', 'feat/2');
+    await s.repo.write('b.txt', 'b\n');
+    await s.repo.git('add', '.');
+    await s.repo.git('commit', '-m', 'b');
+    await s.repo.write('a.txt', 'three\n');
+
+    const range = await s.api(`/api/repos/${s.id}/diff?mode=branch&base=main&head=feat%2F1`);
+    expect(range.body.files.map((f: { path: string }) => f.path)).toEqual(['a.txt']);
+    const workingTree = await s.api(`/api/repos/${s.id}/diff?mode=uncommitted&head=feat%2F1`);
+    expect(workingTree.body.files.map((f: { path: string }) => f.path)).toEqual(['a.txt', 'b.txt']);
+    expect(await s.api(`/api/repos/${s.id}/file?path=a.txt&ref=feat%2F1`)).toEqual({ status: 200, body: { lines: ['two'] } });
+  });
+
   it('POST /api/repos registers a repo and GET lists it with name', async () => {
     const s = await setup();
     const other = await makeTmpRepo({ 'x.txt': 'x\n' });

@@ -90,3 +90,34 @@ it('names a working tree compared with a stack layer, and goes back to HEAD from
   fireEvent.click(screen.getByText('Working tree vs feat/1'));
   expect(onQuery).toHaveBeenCalledWith({ mode: 'uncommitted' });
 });
+
+it('compares a picked stack layer with its own base from the working tree', () => {
+  const onQuery = vi.fn();
+  const branches = { local: ['main', 'feat/1', 'feat/2'], remote: [], defaultBase: 'main', stack: [
+    { name: 'feat/1', base: 'main', commits: 1, current: false },
+    { name: 'feat/2', base: 'feat/1', commits: 1, current: true },
+  ] };
+  render(<Toolbar repos={[]} repoId={null} query={{ mode: 'uncommitted', head: 'feat/2' }} branches={branches} onRepo={vi.fn()} onQuery={onQuery} onAddRepo={vi.fn()} onRefresh={vi.fn()} />);
+  fireEvent.click(screen.getByText('Branch vs base'));
+  expect(onQuery).toHaveBeenCalledWith({ mode: 'branch', base: 'feat/1', head: 'feat/2' });
+});
+
+it('fills the path from the folder picker and keeps it when the picker is cancelled', async () => {
+  const onPickRepo = vi.fn<() => Promise<string | null>>().mockResolvedValueOnce('/picked').mockResolvedValueOnce(null);
+  render(<Toolbar repos={[]} repoId={null} query={{ mode: 'uncommitted' }} branches={null} onRepo={vi.fn()} onQuery={vi.fn()} onAddRepo={vi.fn()} onPickRepo={onPickRepo} onRefresh={vi.fn()} />);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Repo' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ Add repository…' }));
+  const path = screen.getByPlaceholderText('Add repo by path…') as HTMLInputElement;
+  fireEvent.click(screen.getByRole('button', { name: 'Browse…' }));
+  await waitFor(() => expect(path.value).toBe('/picked'));
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Browse…' }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Browse…' }));
+  await waitFor(() => expect(onPickRepo).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Browse…' })).toBeTruthy());
+  expect(path.value).toBe('/picked');
+});
+
+it('hides the repository picker in an agent review', () => {
+  render(<Toolbar hideRepo repos={[]} repoId={null} query={{ mode: 'uncommitted' }} branches={null} onRepo={vi.fn()} onQuery={vi.fn()} onAddRepo={vi.fn()} onRefresh={vi.fn()} />);
+  expect(screen.queryByRole('combobox', { name: 'Repo' })).toBeNull();
+});
