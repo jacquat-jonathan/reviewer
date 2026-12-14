@@ -3,6 +3,7 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { ReviewerError } from '../../../application/review-errors';
 import type { ReviewGit } from '../../../application/review';
+import type { Branches, StackLayer } from '../../../application/review-model';
 import type { Mode } from '../../../domain/types';
 import { parseDiff } from './parse';
 
@@ -58,7 +59,7 @@ async function untrackedDiff(repo: string): Promise<string> {
   return out;
 }
 
-export async function getRawDiff(repo: string, mode: Mode, base?: string): Promise<string> {
+export async function getRawDiff(repo: string, mode: Mode, base?: string, head?: string): Promise<string> {
   await assertGitRepo(repo);
   let from: string;
   if (mode === 'branch') {
@@ -68,10 +69,21 @@ export async function getRawDiff(repo: string, mode: Mode, base?: string): Promi
     } catch {
       throw new ReviewerError(`Base branch "${base}" does not exist in ${repo}`);
     }
+    const target = head ?? 'HEAD';
+    if (head) {
+      try {
+        await run(repo, ['rev-parse', '--verify', '-q', `${head}^{commit}`]);
+      } catch {
+        throw new ReviewerError(`Head ref "${head}" does not exist in ${repo}`);
+      }
+    }
     try {
-      from = (await run(repo, ['merge-base', base, 'HEAD'])).stdout.trim();
+      from = (await run(repo, ['merge-base', base, target])).stdout.trim();
     } catch {
-      throw new ReviewerError(`No common ancestor between "${base}" and HEAD`);
+      throw new ReviewerError(`No common ancestor between "${base}" and ${target}`);
+    }
+    if (head) {
+      return (await run(repo, ['diff', '-M', '--no-color', '--no-ext-diff', from, head])).stdout;
     }
   } else {
     from = (await hasHead(repo)) ? 'HEAD' : EMPTY_TREE;
@@ -88,9 +100,71 @@ export async function currentBranch(repo: string): Promise<string> {
   }
 }
 
-export async function listBranches(
-  repo: string,
-): Promise<{ local: string[]; remote: string[]; defaultBase: string | null }> {
+async function isAncestor(repo: string, a: string, b: string): Promise<boolean> {
+  const res = await run(repo, ['merge-base', '--is-ancestor', a, b], [0, 1]);
+  return res.code === 0;
+}
+
+async function revCount(repo: string, from: string, to: string): Promise<number> {
+  const out = (await run(repo, ['rev-list', '--count', `${from}..${to}`])).stdout.trim();
+  return Number.parseInt(out, 10) || 0;
+}
+
+/** Detect a linear stack of local branches passing through HEAD above defaultBase. */
+export async function detectStack(repo: string, local: string[], defaultBase: string | null): Promise<StackLayer[]> {
+  if (!defaultBase) return [];
+  const headBranch = await currentBranch(repo);
+  if (headBranch === 'HEAD' || headBranch === defaultBase) return [];
+  let trunkBase: string;
+  try {
+    trunkBase = (await run(repo, ['merge-base', defaultBase, 'HEAD'])).stdout.trim();
+  } catch {
+    return [];
+  }
+  const headSha = (await run(repo, ['rev-parse', 'HEAD'])).stdout.trim();
+  if (trunkBase === headSha) return [];
+
+  const ancestors: { name: string; dist: number }[] = [];
+  const descendants: { name: string; dist: number }[] = [];
+
+  for (const name of local) {
+    if (name === defaultBase || name === headBranch) continue;
+    const sha = (await run(repo, ['rev-parse', name])).stdout.trim();
+    if (sha === trunkBase || sha === headSha) continue;
+    if ((await isAncestor(repo, trunkBase, name)) && (await isAncestor(repo, name, 'HEAD'))) {
+      ancestors.push({ name, dist: await revCount(repo, trunkBase, name) });
+    } else if (await isAncestor(repo, 'HEAD', name)) {
+      descendants.push({ name, dist: await revCount(repo, 'HEAD', name) });
+    }
+  }
+
+  ancestors.sort((a, b) => a.dist - b.dist);
+  descendants.sort((a, b) => a.dist - b.dist);
+
+  // Keep only a linear chain of descendants
+  const linearDesc: string[] = [];
+  let prev = headBranch;
+  for (const d of descendants) {
+    if (await isAncestor(repo, prev, d.name)) {
+      linearDesc.push(d.name);
+      prev = d.name;
+    }
+  }
+
+  const chain = [...ancestors.map((a) => a.name), headBranch, ...linearDesc];
+  if (chain.length < 2) return [];
+
+  const layers: StackLayer[] = [];
+  for (let i = 0; i < chain.length; i++) {
+    const name = chain[i];
+    const base = i === 0 ? defaultBase : chain[i - 1];
+    const commits = await revCount(repo, base, name);
+    layers.push({ name, base, commits, current: name === headBranch });
+  }
+  return layers;
+}
+
+export async function listBranches(repo: string): Promise<Branches> {
   await assertGitRepo(repo);
   const refs = async (prefix: string) =>
     (await run(repo, ['for-each-ref', '--format=%(refname:strip=2)', prefix])).stdout
@@ -102,7 +176,8 @@ export async function listBranches(
   const all = [...local, ...remote];
   const pick = (n: string) => all.find((b) => b === n) ?? all.find((b) => b.endsWith(`/${n}`));
   const defaultBase = pick('develop') ?? pick('main') ?? pick('master') ?? null;
-  return { local, remote, defaultBase };
+  const stack = await detectStack(repo, local, defaultBase);
+  return stack.length >= 2 ? { local, remote, defaultBase, stack } : { local, remote, defaultBase };
 }
 
 /** Files larger than this are not sent to the page to expand their hidden lines. */
@@ -130,9 +205,27 @@ export async function readWorkingFile(repo: string, path: string): Promise<strin
   return lines;
 }
 
+export async function readFileAtRef(repo: string, path: string, ref: string): Promise<string[]> {
+  await assertGitRepo(repo);
+  if (path.startsWith('/') || path.split('/').includes('..')) {
+    throw new ReviewerError(`${path} is not in the repository`);
+  }
+  const spec = `${ref}:${path}`;
+  let size: number;
+  try {
+    size = Number.parseInt((await run(repo, ['cat-file', '-s', spec])).stdout.trim(), 10);
+  } catch {
+    throw new ReviewerError(`${path} does not exist at ${ref}`);
+  }
+  if (size > MAX_FILE_BYTES) throw new ReviewerError(`${path} is too large to show`);
+  const lines = (await run(repo, ['show', spec])).stdout.split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  return lines;
+}
+
 export const reviewGit: ReviewGit = {
-  readDiff: async (repo, query) => parseDiff(await getRawDiff(repo, query.mode, query.base)),
-  readFile: readWorkingFile,
+  readDiff: async (repo, query) => parseDiff(await getRawDiff(repo, query.mode, query.base, query.head)),
+  readFile: (repo, path, ref) => (ref ? readFileAtRef(repo, path, ref) : readWorkingFile(repo, path)),
   currentBranch,
   listBranches,
 };

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Query } from '../../../application/review-model';
 import { CommentBox } from './components/CommentBox';
 import { Toolbar } from './components/Toolbar';
+import { StackBar } from './components/StackBar';
 import { CommentThread } from './components/CommentThread';
 import { DiffView } from './components/DiffView';
 import { PromptDialog } from './components/PromptDialog';
@@ -241,6 +242,9 @@ export function App({ session }: { session: Session }) {
           </button>
         )}
       </header>
+      {!agentMode && branches?.stack && branches.stack.length >= 2 && (
+        <StackBar layers={branches.stack} defaultBase={branches.defaultBase} query={query} onQuery={setQuery} />
+      )}
       {agentError && <div class="banner" role="alert">{agentError}</div>}
       {(error || vm.copyPending) && (
         <div class="banner">
@@ -250,7 +254,7 @@ export function App({ session }: { session: Session }) {
           )}
         </div>
       )}
-      <ReviewBody locked={agentMode && (!agent || agent.closed)} key={`${repoId}:${query.mode}:${query.base ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} onShowResolved={setShowResolved} settings={settings} onSettings={updateSettings} agent={agent ?? undefined} />
+      <ReviewBody locked={agentMode && (!agent || agent.closed)} key={`${repoId}:${query.mode}:${query.base ?? ''}:${query.head ?? ''}:${data?.branch ?? ''}`} session={session} showResolved={showResolved} onShowResolved={setShowResolved} settings={settings} onSettings={updateSettings} agent={agent ?? undefined} />
       {preview !== null && (
         <PromptDialog text={preview} count={open.length} onCopy={copyPrompt} onClose={() => setDialog(null)} onEditTemplate={() => setDialog('settings')} />
       )}

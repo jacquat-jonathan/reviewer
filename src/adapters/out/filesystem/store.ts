@@ -7,7 +7,8 @@ import { decodeReview, encodeReview, ReviewStorageError } from './review-json';
 type ReviewFiles = Pick<typeof fs, 'lstat' | 'mkdir' | 'readFile' | 'rename' | 'rm' | 'writeFile'>;
 
 export function storeKey(key: ReviewKey): string {
-  return key.mode === 'uncommitted' ? 'uncommitted' : `branch:${key.branch ?? ''}:${key.base ?? ''}`;
+  if (key.mode === 'uncommitted') return 'uncommitted';
+  return key.head ? `branch:${key.branch ?? ''}:${key.base ?? ''}:${key.head}` : `branch:${key.branch ?? ''}:${key.base ?? ''}`;
 }
 
 function errorCode(error: unknown): unknown {

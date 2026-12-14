@@ -1,7 +1,7 @@
 import type { Comment, Mode } from './types';
 import { changesCommentStatus } from './comment';
 
-export type PromptContext = { repoName: string; mode: Mode; base?: string; branch?: string };
+export type PromptContext = { repoName: string; mode: Mode; base?: string; head?: string; branch?: string };
 
 /** The reviewer's own additions to every prompt. */
 export type PromptOptions = {
@@ -20,9 +20,9 @@ function fenced(code: string[]): string {
 }
 
 function describeMode(ctx: PromptContext): string {
-  return ctx.mode === 'uncommitted'
-    ? 'uncommitted changes against HEAD'
-    : `branch ${ctx.branch ?? '(current)'} against ${ctx.base ?? 'its base'}`;
+  if (ctx.mode === 'uncommitted') return 'uncommitted changes against HEAD';
+  if (ctx.head) return `stack layer ${ctx.head} (base: ${ctx.base ?? 'its base'})`;
+  return `branch ${ctx.branch ?? '(current)'} against ${ctx.base ?? 'its base'}`;
 }
 
 export function commentsForPrompt(comments: Comment[]): Comment[] {

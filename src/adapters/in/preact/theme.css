@@ -92,6 +92,13 @@ button.with-label { display: inline-flex; align-items: center; gap: 6px; }
 .dropdown-footer { border-top: 1px solid var(--border); padding: 4px; }
 .dropdown-footer-btn { width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--accent); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; text-align: left; }
 .dropdown-footer-btn:hover { background: var(--bg); }
+.stack-bar { display: flex; align-items: center; gap: 6px; padding: 6px 16px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 13px; overflow-x: auto; white-space: nowrap; }
+.stack-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.stack-trunk { color: var(--muted); font-family: var(--code-font); font-size: 12px; }
+.stack-step { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.stack-step.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
+.stack-index, .stack-commits { font-size: 11px; color: var(--muted); }
+.stack-full { margin-left: auto; }
 .sidebar h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .file-filter { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .file-filter input[type='search'] { font: inherit; font-size: 14px; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }

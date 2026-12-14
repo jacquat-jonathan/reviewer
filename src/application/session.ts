@@ -34,7 +34,7 @@ export type SessionState = {
   agentBusy: boolean;
 };
 const keyFor = (id: string, q: Query, branch = '') =>
-  JSON.stringify([id, q.mode, q.base ?? '', q.mode === 'branch' ? branch : '']);
+  JSON.stringify([id, q.mode, q.base ?? '', q.head ?? '', q.mode === 'branch' ? branch : '']);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function createSession(client: SessionClient, options: SessionOptions = {}) {
@@ -242,7 +242,7 @@ export function createSession(client: SessionClient, options: SessionOptions = {
     return {
       ids: commentsForPrompt(data.comments).map((c) => c.id),
       text: buildPrompt(
-        { repoName: repo?.name ?? 'the repository', mode: query.mode, base: query.base, branch: data.branch },
+        { repoName: repo?.name ?? 'the repository', mode: query.mode, base: query.base, head: query.head, branch: data.branch },
         data.comments,
         options,
       ),
@@ -427,7 +427,8 @@ export function createSession(client: SessionClient, options: SessionOptions = {
           const repo = state.repoId;
           if (!repo || disposed) return null;
           try {
-            return (await client.fileLines!(repo, path)).lines;
+            const ref = state.query.head;
+            return (await (ref ? client.fileLines!(repo, path, ref) : client.fileLines!(repo, path))).lines;
           } catch (e) {
             if (state.repoId === repo) publish({ error: message(e) });
             return null;

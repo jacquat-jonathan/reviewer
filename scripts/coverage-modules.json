@@ -53,6 +53,7 @@
     "src/adapters/in/preact/view-model.ts",
     "src/adapters/in/preact/components/Toolbar.tsx",
     "src/adapters/in/preact/components/Dropdown.tsx",
+    "src/adapters/in/preact/components/StackBar.tsx",
     "src/adapters/in/preact/components/Icon.tsx"
   ],
   "agentReview": [

@@ -91,10 +91,11 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions, age
   function queryFor(url: URL): Query {
     const mode = url.searchParams.get('mode') ?? 'uncommitted';
     const base = url.searchParams.get('base') ?? undefined;
+    const head = url.searchParams.get('head') ?? undefined;
     if (mode === 'uncommitted') return { mode };
     if (mode !== 'branch') throw new HttpError(400, 'Unknown review mode');
     if (!base) throw new HttpError(400, 'A base branch is required in branch mode');
-    return { mode, base };
+    return head ? { mode, base, head } : { mode, base };
   }
 
   async function serveStatic(pathname: string, res: http.ServerResponse) {
@@ -150,7 +151,8 @@ export function createHttpServer({ webDir, reviews, registry, subscriptions, age
     if (rest === 'file' && method === 'GET') {
       const path = url.searchParams.get('path');
       if (!path) throw new HttpError(400, 'A file path is required');
-      return send(res, 200, await reviews.readFileLines(repo.path, path));
+      const ref = url.searchParams.get('ref') ?? undefined;
+      return send(res, 200, await reviews.readFileLines(repo.path, path, ref));
     }
 
     const agentReview = url.searchParams.get('review');

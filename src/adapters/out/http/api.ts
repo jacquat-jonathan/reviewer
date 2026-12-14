@@ -17,7 +17,8 @@ const json = (method: string, body: unknown): RequestInit => ({
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify(body),
 });
-const qs = (q: Query) => `?mode=${q.mode}${q.base ? `&base=${encodeURIComponent(q.base)}` : ''}`;
+const qs = (q: Query) =>
+  `?mode=${q.mode}${q.base ? `&base=${encodeURIComponent(q.base)}` : ''}${q.head ? `&head=${encodeURIComponent(q.head)}` : ''}`;
 const r = (id: string) => `/api/repos/${id}`;
 
 const statusByAction = {
@@ -31,7 +32,8 @@ export const api = {
   addRepo: (path: string) => call('/api/repos', isRegistered, json('POST', { path })),
   branches: (id: string) => call(`${r(id)}/branches`, isBranches),
   diff: (id: string, q: Query) => call(`${r(id)}/diff${qs(q)}`, isDiff),
-  fileLines: (id: string, path: string) => call(`${r(id)}/file?path=${encodeURIComponent(path)}`, isFileLines),
+  fileLines: (id: string, path: string, ref?: string) =>
+    call(`${r(id)}/file?path=${encodeURIComponent(path)}${ref ? `&ref=${encodeURIComponent(ref)}` : ''}`, isFileLines),
   addComment: (id: string, q: Query, c: NewComment) => call(`${r(id)}/comments${qs(q)}`, isComment, json('POST', c)),
   editComment: (id: string, q: Query, cid: string, text: string) =>
     call(`${r(id)}/comments/${cid}${qs(q)}`, isEdited, json('PATCH', { text })),
