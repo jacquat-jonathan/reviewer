@@ -60,7 +60,7 @@ async function readStoredReview(data: string) {
 test('line comment keeps its anchor through editing and the comment lifecycle', async ({ page, context, environment }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto(environment.url);
-  await expect(page.getByText('changed line', { exact: true })).toBeVisible();
+  await expect(page.locator('.row .code', { hasText: 'changed' })).toBeVisible();
   await page.getByRole('button', { name: 'Comment on new line 2' }).click();
   await page.locator('textarea').fill('Original comment');
   await page.getByRole('button', { name: 'Add comment' }).click();
@@ -94,6 +94,8 @@ test('line comment keeps its anchor through editing and the comment lifecycle', 
   expect(copied).toContain('changed line');
   expect(copied).toMatch(/line 2/i);
   await edited.getByRole('button', { name: 'Resolve' }).click();
+  await expect(edited).toContainText('resolved');
+  await page.getByLabel('Show resolved').uncheck();
   await expect(edited).toHaveCount(0);
   await page.getByLabel('Show resolved').check();
   await expect(edited).toContainText('resolved');
@@ -105,14 +107,14 @@ test('line comment keeps its anchor through editing and the comment lifecycle', 
   await edited.getByRole('button', { name: 'Delete' }).click();
   await expect(edited).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText('changed line', { exact: true })).toBeVisible();
+  await expect(page.locator('.row .code', { hasText: 'changed' })).toBeVisible();
   await expect(edited).toHaveCount(0);
   expect((await readStoredReview(environment.data)).comments).toEqual([]);
 });
 
 test('a Git change refreshes the diff while preserving the draft', async ({ page, environment }) => {
   await page.goto(environment.url);
-  await expect(page.getByText('changed line', { exact: true })).toBeVisible();
+  await expect(page.locator('.row .code', { hasText: 'changed' })).toBeVisible();
   await page.getByRole('button', { name: 'Comment on new line 2' }).click();
   const draft = page.locator('textarea');
   await draft.fill('Draft survives refresh');

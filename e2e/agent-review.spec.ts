@@ -47,7 +47,7 @@ test('reviewer and CLI exchange two rounds and close the review', async ({ page,
     await other.close();
     await page.getByRole('button', { name: 'Send to agent (1)' }).click();
     await page.getByRole('button', { name: 'Send batch (1)' }).click();
-    await expect(page.getByText(/waiting for agent/)).toBeVisible();
+    await expect(page.getByText(/waiting for agent/i)).toBeVisible();
     const first = JSON.parse((await run('wait', reviewId)).stdout) as { batchId: string; feedbackPath: string };
     const firstFeedback = JSON.parse(await readFile(first.feedbackPath, 'utf8')) as { comments: { id: string; text: string }[] };
     expect(firstFeedback.comments.map((c) => c.text)).toEqual(['Please clarify']);
@@ -60,6 +60,8 @@ test('reviewer and CLI exchange two rounds and close the review', async ({ page,
     await expect(page.getByText('second patch', { exact: true })).toBeVisible();
     const answered = page.locator('.comment').filter({ hasText: 'Please clarify' });
     await answered.getByRole('button', { name: 'Resolve' }).click();
+    await expect(answered).toContainText('resolved');
+    await page.getByLabel('Show resolved').uncheck();
     await expect(answered).toHaveCount(0);
     await page.getByLabel('Show resolved').check();
     await expect(answered).toContainText('resolved');
@@ -79,6 +81,7 @@ test('reviewer and CLI exchange two rounds and close the review', async ({ page,
     await expect(page.getByRole('status', { name: /Agent review.*closed/ })).toBeVisible();
     await page.reload();
     await page.getByLabel('Show resolved').check();
+    await answered.getByRole('button', { name: 'Show' }).click();
     await expect(page.getByText('Clarified in the patch')).toBeVisible();
     await expect(page.getByRole('status', { name: /Agent review.*closed/ })).toBeVisible();
   } finally {
