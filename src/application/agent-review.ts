@@ -5,6 +5,7 @@ import {
 import { currentViewed } from '../domain/viewed';
 import { createComment, threadBefore, type CommentCommand, type CommentInput } from '../domain/comment';
 import type { Comment, FileDiff } from '../domain/types';
+import type { Query } from './review-model';
 
 export type AgentWait =
   | { kind: 'batch'; reviewId: string; batch: AgentFeedback }
@@ -20,7 +21,7 @@ type Capture = { patch: string; branch: string; files: FileDiff[] };
 type CredentialDigest = 'reviewerDigest' | 'agentDigest';
 type Dependencies = {
   storage: AgentReviewStorage;
-  capture: (path: string) => Promise<Capture>;
+  capture: (path: string, query?: Query) => Promise<Capture>;
   reanchor: (comment: Comment, files: FileDiff[]) => Comment;
   newId: () => string;
   now: () => string;
@@ -35,6 +36,7 @@ export function createAgentReviews(dependencies: Dependencies) {
   const { storage, capture, reanchor, newId, now, issueToken, digest } = dependencies;
   const queued = dependencies.pendingTransactions;
   const waiting = new Map<string, () => void>();
+  const lastSeen = new Map<string, number>();
 
   async function load(id: string, credential: CredentialDigest, token: string): Promise<ReviewSession> {
     const review = await storage.load(id);
@@ -103,17 +105,19 @@ export function createAgentReviews(dependencies: Dependencies) {
       return { reviewId: review.id, agentToken, reviewerToken };
     },
     async inspect(id: string, token: string) {
-      return publicReview(await load(id, 'reviewerDigest', token));
+      const review = await load(id, 'reviewerDigest', token);
+      const agentConnected = waiting.has(id) || Date.now() - (lastSeen.get(id) ?? 0) < 3_000;
+      return { ...publicReview(review), agentConnected };
     },
     async checkRepo(id: string, token: string, repoId: string) {
       if ((await load(id, 'reviewerDigest', token)).repoId !== repoId) {
         throw new AgentReviewError('missing', 'Review does not belong to this repository');
       }
     },
-    snapshot(id: string, token: string) {
+    snapshot(id: string, token: string, query?: Query) {
       return serialize(id, async () => {
         const review = await load(id, 'reviewerDigest', token);
-        const { files, branch } = await capture(review.repoPath);
+        const { files, branch } = await capture(review.repoPath, query);
         const viewed = currentViewed(review.viewed, files);
         if (viewed !== review.viewed) {
           review.viewed = viewed;
@@ -171,6 +175,7 @@ export function createAgentReviews(dependencies: Dependencies) {
       await load(id, 'agentDigest', token);
       if (signal.aborted) return { kind: 'pending' };
       if (waiting.has(id)) throw new AgentReviewError('conflict', 'Another agent is already waiting for this review');
+      lastSeen.set(id, Date.now());
       let wake!: () => void;
       const ready = new Promise<void>(resolve => { wake = resolve; });
       waiting.set(id, wake);
@@ -185,6 +190,7 @@ export function createAgentReviews(dependencies: Dependencies) {
         clearTimeout(timeout);
         signal.removeEventListener('abort', wake);
         waiting.delete(id);
+        if (!signal.aborted) lastSeen.set(id, Date.now());
       }
     },
     submit(id: string, token: string, batchId: string, input: AgentReplyInput[]): Promise<AgentSubmission> {

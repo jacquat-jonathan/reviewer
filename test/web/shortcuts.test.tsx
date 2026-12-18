@@ -99,7 +99,7 @@ describe('commands', () => {
   });
   it('disables what cannot run and says how many comments the prompt holds', () => {
     const empty = buildCommands(deps({ files: [], openCount: 0, canComment: false }));
-    expect(empty.filter((c) => !c.enabled).map((c) => c.id)).toEqual(['next-file', 'prev-file', 'toggle-viewed', 'toggle-diff', 'general-comment', 'copy-prompt']);
+    expect(empty.filter((c) => !c.enabled).map((c) => c.id)).toEqual(['next-file', 'prev-file', 'toggle-viewed', 'toggle-diff', 'general-comment', 'reply-comment', 'copy-prompt']);
     const agent = buildCommands(deps({ openPrompt: null }));
     expect(byId(agent, 'copy-prompt').enabled).toBe(false);
     byId(agent, 'copy-prompt').run();
@@ -155,6 +155,6 @@ it('lists every command that has a key, by group', () => {
   expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();
   expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Commenting', 'Navigate', 'Review', 'View']);
   expect(screen.getByText(/Hover a line and click \+ to comment/).textContent).toContain('Shift-click another line to select a range');
-  expect(document.querySelectorAll('kbd')).toHaveLength(14);
+  expect(document.querySelectorAll('kbd')).toHaveLength(15);
   expect(screen.getByText('Next file').previousElementSibling?.textContent).toBe('j');
 });

@@ -57,14 +57,20 @@ function useCurrentFile(files: FileDiff[]): number | null {
   return current;
 }
 
+function hasUnresolved(node: TreeNode, unresolvedPaths: Set<string>): boolean {
+  if (node.kind === 'file') return unresolvedPaths.has(node.item.f.path);
+  return node.children.some((child) => hasUnresolved(child, unresolvedPaths));
+}
+
 function FileRow(props: {
   item: TreeItem;
   commentCount: number;
+  allResolved?: boolean;
   isCurrent: boolean;
   locked?: boolean;
   onViewed: (file: FileDiff, viewed: boolean) => void;
 }) {
-  const { item: { f, i, isViewed }, commentCount, isCurrent, locked, onViewed } = props;
+  const { item: { f, i, isViewed }, commentCount, allResolved, isCurrent, locked, onViewed } = props;
   return (
     <div class={`file-item${isViewed ? ' viewed' : ''}${isCurrent ? ' current' : ''}`}>
       <input
@@ -81,7 +87,7 @@ function FileRow(props: {
           <span class="plus">+{f.added}</span> <span class="minus">−{f.removed}</span>
         </span>
         {commentCount > 0 && (
-          <span class="comment-count" title={`${commentCount} comment${commentCount === 1 ? '' : 's'}`}>
+          <span class={`comment-count${allResolved ? ' resolved' : ''}`} title={`${commentCount} ${allResolved ? 'resolved ' : ''}comment${commentCount === 1 ? '' : 's'}`}>
             <Icon name="comment" size={12} />{commentCount}
           </span>
         )}
@@ -92,6 +98,7 @@ function FileRow(props: {
 
 function TreeNodes(props: {
   nodes: TreeNode[];
+  unresolvedPaths: Set<string>;
   collapsed: Set<string>;
   forceExpanded: boolean;
   onToggleFolder: (folder: FolderNode, recursive: boolean) => void;
@@ -99,7 +106,7 @@ function TreeNodes(props: {
   locked?: boolean;
   onViewed: (file: FileDiff, viewed: boolean) => void;
 }) {
-  const { nodes, collapsed, forceExpanded, onToggleFolder, current, locked, onViewed } = props;
+  const { nodes, unresolvedPaths, collapsed, forceExpanded, onToggleFolder, current, locked, onViewed } = props;
   return (
     <>
       {nodes.map((node) => {
@@ -109,6 +116,7 @@ function TreeNodes(props: {
               key={node.item.f.path}
               item={node.item}
               commentCount={node.commentCount}
+              allResolved={node.commentCount > 0 && !unresolvedPaths.has(node.item.f.path)}
               isCurrent={current === node.item.i}
               locked={locked}
               onViewed={onViewed}
@@ -116,6 +124,7 @@ function TreeNodes(props: {
           );
         }
         const isCollapsed = !forceExpanded && collapsed.has(node.path);
+        const folderResolved = node.commentCount > 0 && !hasUnresolved(node, unresolvedPaths);
         return (
           <div key={node.path} class="file-tree-branch">
             <button
@@ -132,7 +141,7 @@ function TreeNodes(props: {
                 {node.viewedCount}/{node.fileCount}
               </span>
               {node.commentCount > 0 && (
-                <span class="comment-count" title={`${node.commentCount} comment${node.commentCount === 1 ? '' : 's'}`}>
+                <span class={`comment-count${folderResolved ? ' resolved' : ''}`} title={`${node.commentCount} ${folderResolved ? 'resolved ' : ''}comment${node.commentCount === 1 ? '' : 's'}`}>
                   <Icon name="comment" size={11} />{node.commentCount}
                 </span>
               )}
@@ -141,6 +150,7 @@ function TreeNodes(props: {
               <div class="file-tree-children">
                 <TreeNodes
                   nodes={node.children}
+                  unresolvedPaths={unresolvedPaths}
                   collapsed={collapsed}
                   forceExpanded={forceExpanded}
                   onToggleFolder={onToggleFolder}
@@ -196,6 +206,16 @@ export function FileList(props: {
     for (const { f } of shown) map[f.path] = countFor(f.path, comments);
     return map;
   }, [shown, comments]);
+
+  const unresolvedPaths = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of comments) {
+      if (c.status === 'resolved') continue;
+      const p = c.scope === 'file' ? c.path : c.scope === 'line' ? c.anchor?.path : undefined;
+      if (p) set.add(p);
+    }
+    return set;
+  }, [comments]);
 
   const tree = useMemo(() => (mode === 'tree' ? buildFileTree(shown, commentCounts) : []), [mode, shown, commentCounts]);
 
@@ -267,6 +287,7 @@ export function FileList(props: {
           <div class="file-tree">
             <TreeNodes
               nodes={tree}
+              unresolvedPaths={unresolvedPaths}
               collapsed={collapsed}
               forceExpanded={trimmedFilter.length > 0}
               onToggleFolder={toggleFolder}
@@ -284,6 +305,7 @@ export function FileList(props: {
                   key={item.f.path}
                   item={item}
                   commentCount={commentCounts[item.f.path] ?? 0}
+                  allResolved={(commentCounts[item.f.path] ?? 0) > 0 && !unresolvedPaths.has(item.f.path)}
                   isCurrent={current === item.i}
                   locked={props.locked}
                   onViewed={props.onViewed}

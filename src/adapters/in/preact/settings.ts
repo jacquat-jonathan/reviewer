@@ -43,6 +43,8 @@ export type Settings = {
   promptAfter: string;
   /** Quote the commented code in the prompt. */
   promptCode: boolean;
+  /** Show the confirmation modal before sending open comments to the agent. */
+  confirmSendToAgent: boolean;
 };
 
 export const FONT_SIZES = [12, 13, 14, 15, 16, 18, 20] as const;
@@ -64,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   promptBefore: '',
   promptAfter: '',
   promptCode: true,
+  confirmSendToAgent: true,
 };
 
 const KEY = 'reviewer.settings';
@@ -118,6 +121,7 @@ export function loadSettings(): Settings {
     promptBefore: text(saved.promptBefore, d.promptBefore),
     promptAfter: text(saved.promptAfter, d.promptAfter),
     promptCode: bool(saved.promptCode, d.promptCode),
+    confirmSendToAgent: bool(saved.confirmSendToAgent, d.confirmSendToAgent),
   };
 }
 

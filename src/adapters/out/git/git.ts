@@ -195,8 +195,10 @@ export async function listBranches(repo: string): Promise<Branches> {
       .filter((s) => s && !s.endsWith('/HEAD'));
   const local = await refs('refs/heads');
   const remote = await refs('refs/remotes');
-  const all = [...local, ...remote];
-  const pick = (n: string) => all.find((b) => b === n) ?? all.find((b) => b.endsWith(`/${n}`));
+  const pick = (n: string) =>
+    remote.find((b) => b === `origin/${n}`) ??
+    remote.find((b) => b.endsWith(`/${n}`)) ??
+    local.find((b) => b === n);
   const defaultBase = pick('develop') ?? pick('main') ?? pick('master') ?? null;
   const stack = await detectStack(repo, defaultBase);
   return stack.length >= 2 ? { local, remote, defaultBase, stack } : { local, remote, defaultBase };

@@ -112,6 +112,12 @@ describe('listBranches', () => {
     expect(b.local).toContain('develop');
     expect(b.defaultBase).toBe('develop');
   });
+
+  it('prefers remote origin default base over local when both exist', async () => {
+    const r = await makeTmpRepo({ 'a.txt': 'one\n' });
+    await r.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    expect((await listBranches(r.dir)).defaultBase).toBe('origin/main');
+  });
 });
 
 describe('readWorkingFile', () => {

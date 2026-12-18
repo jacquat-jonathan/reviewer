@@ -27,6 +27,8 @@ export type CommandDeps = {
   openGeneralComment: () => void;
   /** Null when copying is not available (agent reviews). */
   openPrompt: (() => void) | null;
+  /** Null when not in an active agent review or a batch is already in flight. */
+  sendToAgent?: (() => void) | null;
   openCount: number;
   openSettings: () => void;
   openShortcuts: () => void;
@@ -66,6 +68,24 @@ export function buildCommands(d: CommandDeps): Command[] {
       run: () => currentFileSection()?.querySelector<HTMLButtonElement>('.toggle-diff')?.click(),
     },
     { id: 'general-comment', title: 'Write a general comment', group: 'Review', key: 'c', enabled: d.canComment, run: d.openGeneralComment },
+    {
+      id: 'reply-comment', title: 'Reply to a comment', group: 'Review', key: 'a', enabled: d.canComment,
+      run: () => {
+        const box = document.querySelector<HTMLTextAreaElement>('.reply-box textarea');
+        if (box) {
+          box.focus();
+          box.scrollIntoView({ block: 'nearest' });
+          return;
+        }
+        const btn = Array.from(document.querySelectorAll<HTMLButtonElement>('.comment .meta button'))
+          .find((b) => b.textContent?.trim() === 'Reply');
+        btn?.click();
+      },
+    },
+    ...(d.sendToAgent !== undefined ? [{
+      id: 'send-agent', title: `Send to agent (${d.openCount})`, group: 'Review' as const, key: 's',
+      enabled: !!d.sendToAgent && d.openCount > 0, run: () => d.sendToAgent?.(),
+    }] : []),
     {
       id: 'copy-prompt', title: `Preview and copy the prompt (${d.openCount})`, group: 'Review', key: 'y',
       enabled: !!d.openPrompt && d.openCount > 0, run: () => d.openPrompt?.(),

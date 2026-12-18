@@ -18,7 +18,7 @@ export function createAgentClient(reviewId: string, token: string, base: Session
     });
   }
   const path = (repo: string, resource: string, q: Query) =>
-    `/api/repos/${encodeURIComponent(repo)}/${resource}?mode=${q.mode}${q.base ? `&base=${encodeURIComponent(q.base)}` : ''}&review=${review}`;
+    `/api/repos/${encodeURIComponent(repo)}/${resource}?mode=${q.mode}${q.base ? `&base=${encodeURIComponent(q.base)}` : ''}${q.head ? `&head=${encodeURIComponent(q.head)}` : ''}&review=${review}`;
   const client: SessionClient = {
     ...base,
     // An agent review shows a captured patch; the working tree may have moved on, so its lines cannot fill gaps.

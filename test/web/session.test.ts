@@ -503,4 +503,31 @@ describe('reading working-tree files', () => {
     await session.loadFileLines!('x.ts');
     expect(fileLines).toHaveBeenLastCalledWith('a', 'x.ts');
   });
+
+  it('resets base and head when switching or adding a repository in branch mode', async () => {
+    const { client, session } = setup();
+    client.branches.mockImplementation(async (id: string) =>
+      id === 'a'
+        ? { local: ['main', 'xy'], remote: [], defaultBase: 'main' }
+        : id === 'b'
+          ? { local: ['main'], remote: [], defaultBase: 'main' }
+          : { local: ['trunk'], remote: [], defaultBase: null },
+    );
+    client.repos.mockResolvedValue([
+      { id: 'a', path: '/a', name: 'A' },
+      { id: 'b', path: '/b', name: 'B' },
+      { id: 'c', path: '/c', name: 'C' },
+    ]);
+    session.activate('a', { mode: 'branch', base: 'xy', head: 'feat/1' });
+    await vi.waitFor(() => expect(client.diff).toHaveBeenCalledWith('a', { mode: 'branch', base: 'xy', head: 'feat/1' }));
+    client.diff.mockClear();
+
+    session.selectRepo('b');
+    await vi.waitFor(() => expect(client.diff).toHaveBeenCalledWith('b', { mode: 'branch', base: 'main' }));
+    expect(client.diff).not.toHaveBeenCalledWith('b', expect.objectContaining({ base: 'xy' }));
+
+    client.addRepo.mockResolvedValue({ id: 'c' });
+    expect(await session.addRepo('/c')).toBe(true);
+    await vi.waitFor(() => expect(client.diff).toHaveBeenCalledWith('c', { mode: 'branch', base: 'trunk' }));
+  });
 });

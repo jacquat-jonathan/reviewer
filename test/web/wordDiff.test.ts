@@ -81,4 +81,28 @@ describe('wordHighlights', () => {
     expect(marks.has(hunk.lines[0])).toBe(false);
     expect(marks.has(hunk.lines[5])).toBe(false); // no removed partner
   });
+
+  it('aligns shifted lines when new lines are inserted at the top of a block', () => {
+    const hunk: Hunk = {
+      header: '@@',
+      lines: [
+        { kind: 'del', oldNo: 1, text: '  var x = Builder' },
+        { kind: 'del', oldNo: 2, text: '    .mobile(true).origin(OLD_ORIGIN).build()' },
+        { kind: 'del', oldNo: 3, text: '    .apply(req.getPlatform())' },
+        { kind: 'del', oldNo: 4, text: '    .basketTag(req.getBasketTag())' },
+        { kind: 'add', newNo: 1, text: '  return Mono.defer(() -> {' },
+        { kind: 'add', newNo: 2, text: '    var origin = resolve();' },
+        { kind: 'add', newNo: 3, text: '    var x = Builder' },
+        { kind: 'add', newNo: 4, text: '      .mobile(true).origin(origin).build()' },
+        { kind: 'add', newNo: 5, text: '      .apply(req.getPlatform())' },
+        { kind: 'add', newNo: 6, text: '      .basketTag(req.getBasketTag())' },
+      ],
+    };
+    const marks = wordHighlights(hunk);
+    expect(marks.has(hunk.lines[4])).toBe(false);
+    expect(marks.has(hunk.lines[5])).toBe(false);
+    expect(pick(hunk.lines[1].text, marks.get(hunk.lines[1])!)).toEqual(['    ', 'OLD_ORIGIN']);
+    expect(pick(hunk.lines[7].text, marks.get(hunk.lines[7])!)).toEqual(['      ', 'origin']);
+    expect(pick(hunk.lines[3].text, marks.get(hunk.lines[3])!)).toEqual(['    ']);
+  });
 });

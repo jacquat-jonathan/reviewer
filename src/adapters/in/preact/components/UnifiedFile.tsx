@@ -1,7 +1,7 @@
 import { Fragment } from 'preact';
 import type { FileDiff, Line } from '../../../../domain/types';
 import { highlightLine } from '../highlight';
-import { markRanges, wordHighlights } from '../wordDiff';
+import { inlineHunkRows } from '../wordDiff';
 import { describeDraft, inDraftRange } from '../../../../application/draft';
 import { lineKey, placeComments, type Placement } from '../../../../application/placement';
 import { useReview } from '../review-context';
@@ -35,34 +35,46 @@ function DiffTable({ file, placement }: { file: FileDiff; placement: Placement }
   return (
     <div class="diff">
       {file.hunks.map((h, i) => {
-        const words = wordHighlights(h);
+        const items = inlineHunkRows(h);
         return (
         <div key={i}>
           {hidden(i, rows)}
           <div class="hunk-head">{h.header}</div>
-          {h.lines.map((l, j) => {
+          {items.map((item, j) => {
+            const oldNo = item.kind === 'mod' ? item.del.oldNo : item.line.oldNo;
+            const newNo = item.kind === 'mod' ? item.add.newNo : item.line.newNo;
             const threads = [
-              ...(l.oldNo !== undefined ? placement.byLine[lineKey('old', l.oldNo)] ?? [] : []),
-              ...(l.newNo !== undefined ? placement.byLine[lineKey('new', l.newNo)] ?? [] : []),
+              ...(oldNo !== undefined ? placement.byLine[lineKey('old', oldNo)] ?? [] : []),
+              ...(newNo !== undefined ? placement.byLine[lineKey('new', newNo)] ?? [] : []),
             ];
-            const draftHere = !!d && d.path === file.path && (d.side === 'old' ? l.oldNo === d.end : l.newNo === d.end);
+            const draftHere = !!d && d.path === file.path && (d.side === 'old' ? oldNo === d.end : newNo === d.end);
             const selected =
-              (l.newNo !== undefined && inDraftRange(d, file.path, 'new', l.newNo)) ||
-              (l.oldNo !== undefined && inDraftRange(d, file.path, 'old', l.oldNo));
+              (newNo !== undefined && inDraftRange(d, file.path, 'new', newNo)) ||
+              (oldNo !== undefined && inDraftRange(d, file.path, 'old', oldNo));
             return (
               <Fragment key={j}>
-                <div class={`row ${l.kind}${selected ? ' selected' : ''}`}>
-                  {l.newNo !== undefined ? (
-                    <LineAction file={file} side="new" no={l.newNo} />
+                <div class={`row ${item.kind === 'mod' ? 'mod' : item.line.kind}${selected ? ' selected' : ''}`}>
+                  {newNo !== undefined ? (
+                    <LineAction file={file} side="new" no={newNo} />
                   ) : (
-                    l.oldNo !== undefined && <LineAction file={file} side="old" no={l.oldNo} />
+                    oldNo !== undefined && <LineAction file={file} side="old" no={oldNo} />
                   )}
-                  <span class={`no${l.oldNo !== undefined ? ' clickable' : ''}`} title="Comment on this line (shift-click to extend)"
-                    onClick={(e) => l.oldNo !== undefined && ctx.beginDraft(file, 'old', l.oldNo, e.shiftKey)}>{l.oldNo ?? ''}</span>
-                  <span class={`no${l.newNo !== undefined ? ' clickable' : ''}`} title="Comment on this line (shift-click to extend)"
-                    onClick={(e) => l.newNo !== undefined && ctx.beginDraft(file, 'new', l.newNo, e.shiftKey)}>{l.newNo ?? ''}</span>
-                  <span class="sign">{SIGN[l.kind]}</span>
-                  <code class="code" dangerouslySetInnerHTML={{ __html: markRanges(highlightLine(file.path, l.text.replace(/\r$/, '')), words.get(l) ?? []) || ' ' }} />
+                  <span class={`no${oldNo !== undefined ? ' clickable' : ''}`} title="Comment on this line (shift-click to extend)"
+                    onClick={(e) => oldNo !== undefined && ctx.beginDraft(file, 'old', oldNo, e.shiftKey)}>{oldNo ?? ''}</span>
+                  <span class={`no${newNo !== undefined ? ' clickable' : ''}`} title="Comment on this line (shift-click to extend)"
+                    onClick={(e) => newNo !== undefined && ctx.beginDraft(file, 'new', newNo, e.shiftKey)}>{newNo ?? ''}</span>
+                  <span class="sign">{item.kind === 'mod' ? '~' : SIGN[item.line.kind]}</span>
+                  {item.kind === 'mod' ? (
+                    <code class="code">
+                      {item.segments.map((seg, s) =>
+                        seg.kind === 'del' ? <mark key={s} class="wd-del">{seg.text}</mark>
+                          : seg.kind === 'add' ? <mark key={s} class="wd-add">{seg.text}</mark>
+                            : seg.text,
+                      )}
+                    </code>
+                  ) : (
+                    <code class="code" dangerouslySetInnerHTML={{ __html: highlightLine(file.path, item.line.text.replace(/\r$/, '')) || ' ' }} />
+                  )}
                 </div>
                 {threads.length > 0 && <div class="row-extra"><CommentThread comments={threads} /></div>}
                 {draftHere && (

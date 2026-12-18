@@ -117,7 +117,9 @@ it('fills the path from the folder picker and keeps it when the picker is cancel
   expect(path.value).toBe('/picked');
 });
 
-it('hides the repository picker in an agent review', () => {
-  render(<Toolbar hideRepo repos={[]} repoId={null} query={{ mode: 'uncommitted' }} branches={null} onRepo={vi.fn()} onQuery={vi.fn()} onAddRepo={vi.fn()} onRefresh={vi.fn()} />);
+it('shows the repository name read-only instead of the picker in an agent review', () => {
+  render(<Toolbar hideRepo repos={[{ id: 'r1', name: 'checkout', path: '/repos/checkout' }]} repoId="r1" query={{ mode: 'uncommitted' }} branches={null} onRepo={vi.fn()} onQuery={vi.fn()} onAddRepo={vi.fn()} onRefresh={vi.fn()} />);
   expect(screen.queryByRole('combobox', { name: 'Repo' })).toBeNull();
+  const name = screen.getByText('checkout');
+  expect(name.getAttribute('title')).toBe('/repos/checkout');
 });

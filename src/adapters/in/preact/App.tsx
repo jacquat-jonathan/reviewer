@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Query } from '../../../application/review-model';
 import { CommentBox } from './components/CommentBox';
-import { Toolbar } from './components/Toolbar';
+import { CompareBar, RepoPicker } from './components/Toolbar';
 import { StackBar } from './components/StackBar';
 import { CommentThread } from './components/CommentThread';
 import { DiffView } from './components/DiffView';
@@ -126,7 +126,7 @@ export function App({ session }: { session: Session }) {
   const { layout } = settings;
   const setLayout = (l: Layout) => updateSettings({ layout: l });
   const [dialog, setDialog] = useState<'prompt' | 'send-batch' | 'settings' | 'shortcuts' | 'palette' | null>(null);
-  const [showResolved, setShowResolved] = useState(false);
+  const [showResolved, setShowResolved] = useState(true);
   useEffect(() => {
     const off = session.subscribeSelector(
       (state) => [state.repoId, state.query, state.repos, state.branches, state.data, state.error, state.copyPending, state.agent, state.agentError, state.agentBusy],
@@ -148,7 +148,17 @@ export function App({ session }: { session: Session }) {
     } catch {
       /* unavailable */
     }
-  }, [repoId, query.mode, query.base]);
+    if (!agentMode) {
+      try {
+        const params = new URLSearchParams(location.search);
+        if (params.get('repo') !== repoId) {
+          history.replaceState(null, '', `${location.pathname}?repo=${encodeURIComponent(repoId)}`);
+        }
+      } catch {
+        /* unavailable */
+      }
+    }
+  }, [repoId, query.mode, query.base, agentMode]);
   const copyPrompt = () => session.copyPrompt((text) => navigator.clipboard.writeText(text), promptOptions(settings));
   const preview = dialog === 'prompt' ? session.promptPreview(promptOptions(settings)) : null;
   const setQuery = (next: Query) => {
@@ -157,6 +167,10 @@ export function App({ session }: { session: Session }) {
     }
     if (repoId) session.activate(repoId, next);
   };
+  const triggerSendToAgent = () => {
+    if (settings.confirmSendToAgent) setDialog('send-batch');
+    else void session.sendToAgent(open.map((c) => c.id));
+  };
   const commands = buildCommands({
     files: data?.files ?? [],
     viewed: data?.viewed ?? {},
@@ -164,6 +178,7 @@ export function App({ session }: { session: Session }) {
     canComment: !!data && !agent?.closed,
     openGeneralComment: () => session.openTextDraft('overall'),
     openPrompt: agentMode ? null : () => setDialog('prompt'),
+    sendToAgent: agentMode && agent && !agent.closed && !agent.activeBatchId && !agentBusy ? triggerSendToAgent : null,
     openCount: open.length,
     openSettings: () => setDialog('settings'),
     openShortcuts: () => setDialog('shortcuts'),
@@ -173,72 +188,89 @@ export function App({ session }: { session: Session }) {
     pickBase: !agentMode && query.mode === 'branch' ? () => baseTrigger.current?.click() : null,
     refresh: () => void session.refresh(),
   });
+  const currentRepo = repos.find((r) => r.id === repoId);
+  useEffect(() => {
+    document.title = currentRepo ? `${currentRepo.name} — Reviewer` : 'Reviewer';
+  }, [currentRepo]);
   useShortcuts(commands);
   if (bindingMissing) return <div class="banner">This review link is missing its reviewer token. Open the original link to resume.</div>;
+  const agentStatusLabel = agent?.closed ? 'Agent review · closed' : agent?.agentConnected ? 'Agent connected' : 'No agent connected';
+  const agentStatusKind = agent?.closed ? 'closed' : agent?.agentConnected ? 'connected' : 'disconnected';
   return (
     <div class="app">
       <header class="topbar">
-        <span class="title">Reviewer</span>
-        <button
-          class="icon-button"
-          aria-label="File sidebar"
-          aria-pressed={!settings.sidebarCollapsed}
-          title={`${settings.sidebarCollapsed ? 'Show' : 'Hide'} the file sidebar ([)`}
-          onClick={() => updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed })}
-        >
-          <Icon name="sidebar" />
-        </button>
-        {agentMode && <span class="agent-status">Agent review {agent?.closed ? '· closed' : agent?.activeBatchId ? '· waiting for agent' : '· ready for feedback'}</span>}
-        <Toolbar
-          hideRepo={agentMode}
-          repos={repos}
-          repoId={repoId}
-          branch={data?.branch}
-          query={query}
-          branches={branches}
-          recentBases={settings.recentBases}
-          baseTriggerRef={baseTrigger}
-          onRepo={(id) => session.activate(id, query)}
-          onQuery={setQuery}
-          onAddRepo={session.addRepo}
-          onPickRepo={session.pickRepo}
-          onRefresh={() => void session.refresh()}
-        />
-        <span class="spacer" />
-        <button class="search-field" aria-label="Search files and commands" title="Command palette" onClick={() => setDialog('palette')}>
-          <Icon name="search" />
-          <span class="search-label">Search…</span>
-          <kbd>{keyLabel(commands.find((c) => c.id === 'palette')!)}</kbd>
-        </button>
-        <div class="seg" role="group" aria-label="Layout">
-          <button class={layout === 'unified' ? 'on' : ''} onClick={() => setLayout('unified')}>
-            Unified
+        <div class="topbar-row">
+          <button
+            class="icon-button"
+            aria-label="File sidebar"
+            aria-pressed={!settings.sidebarCollapsed}
+            title={`${settings.sidebarCollapsed ? 'Show' : 'Hide'} the file sidebar ([)`}
+            onClick={() => updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed })}
+          >
+            <Icon name="sidebar" />
           </button>
-          <button class={layout === 'split' ? 'on' : ''} onClick={() => setLayout('split')}>
-            Split
+          {agentMode && <span class={`status-dot ${agentStatusKind}`} role="status" aria-label={agentStatusLabel} title={agentStatusLabel} />}
+          <RepoPicker
+            hideRepo={agentMode}
+            repos={repos}
+            repoId={repoId}
+            branch={data?.branch}
+            onRepo={session.selectRepo}
+            onAddRepo={session.addRepo}
+            onPickRepo={session.pickRepo}
+          />
+          <span class="spacer" />
+          <button class="search-field" aria-label="Search files and commands" title="Command palette" onClick={() => setDialog('palette')}>
+            <Icon name="search" />
+            <span class="search-label">Search…</span>
+            <kbd>{keyLabel(commands.find((c) => c.id === 'palette')!)}</kbd>
           </button>
-        </div>
-        <button class="quiet with-label" aria-label="General comment" title="Comment on the whole change (c)" disabled={!data || !!agent?.closed} onClick={() => session.openTextDraft('overall')}>
-          <Icon name="comment" /><span class="label">General comment</span>
-        </button>
-        <button class="icon-button" aria-label="Help and keyboard shortcuts" title="Help and keyboard shortcuts (?)" onClick={() => setDialog('shortcuts')}>
-          <Icon name="help" />
-        </button>
-        <button class="icon-button" aria-label="Settings" title="Theme, font size, diff display… (,)" onClick={() => setDialog('settings')}>
-          <Icon name="settings" />
-        </button>
-        {agentMode ? (
-          <>
-            <button disabled={!agent || agent.closed || agentBusy} onClick={() => void session.closeAgentReview()}>Close review</button>
-            <button class="primary with-count" aria-label={`Send to agent (${open.length})`} disabled={!agent || agent.closed || !!agent.activeBatchId || agentBusy || open.length === 0} onClick={() => setDialog('send-batch')}>
-              Send to agent <span class="count">{open.length}</span>
+          <button class="quiet with-label" aria-label="General comment" title="Comment on the whole change (c)" disabled={!data || !!agent?.closed} onClick={() => session.openTextDraft('overall')}>
+            <Icon name="comment" /><span class="label">General comment</span>
+          </button>
+          <button class="icon-button" aria-label="Help and keyboard shortcuts" title="Help and keyboard shortcuts (?)" onClick={() => setDialog('shortcuts')}>
+            <Icon name="help" />
+          </button>
+          <button class="icon-button" aria-label="Settings" title="Theme, font size, diff display… (,)" onClick={() => setDialog('settings')}>
+            <Icon name="settings" />
+          </button>
+          {agentMode ? (
+            <>
+              <button disabled={!agent || agent.closed || agentBusy} onClick={() => void session.closeAgentReview()}>Close review</button>
+              <button class={`primary with-count${agent?.activeBatchId ? ' agent-waiting' : ''}`} title="Send to agent (s)" aria-label={`Send to agent (${open.length})`} disabled={!agent || agent.closed || !!agent.activeBatchId || agentBusy || open.length === 0} onClick={triggerSendToAgent}>
+                {agent?.activeBatchId ? (
+                  <><span class="spinner" aria-hidden="true" /> Waiting for agent…</>
+                ) : (
+                  <>Send to agent <span class="count">{open.length}</span></>
+                )}
+              </button>
+            </>
+          ) : (
+            <button class="primary with-count" aria-label={`Copy as prompt (${open.length})`} onClick={() => setDialog('prompt')}>
+              <Icon name="copy" /> Copy as prompt <span class="count">{open.length}</span>
             </button>
-          </>
-        ) : (
-          <button class="primary with-count" aria-label={`Copy as prompt (${open.length})`} onClick={() => setDialog('prompt')}>
-            <Icon name="copy" /> Copy as prompt <span class="count">{open.length}</span>
-          </button>
-        )}
+          )}
+        </div>
+        <div class="topbar-row subbar">
+          <CompareBar
+            branch={data?.branch}
+            query={query}
+            branches={branches}
+            recentBases={settings.recentBases}
+            baseTriggerRef={baseTrigger}
+            onQuery={setQuery}
+            onRefresh={() => void session.refresh()}
+          />
+          <span class="spacer" />
+          <div class="seg" role="group" aria-label="Layout">
+            <button class={layout === 'unified' ? 'on' : ''} onClick={() => setLayout('unified')}>
+              Unified
+            </button>
+            <button class={layout === 'split' ? 'on' : ''} onClick={() => setLayout('split')}>
+              Split
+            </button>
+          </div>
+        </div>
       </header>
       {branches?.stack && branches.stack.length >= 2 && (
         <StackBar layers={branches.stack} defaultBase={branches.defaultBase} query={query} onQuery={setQuery} />
