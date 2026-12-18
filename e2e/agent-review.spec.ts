@@ -81,7 +81,7 @@ test('reviewer and CLI exchange two rounds and close the review', async ({ page,
     await expect(page.getByRole('status', { name: /Agent review.*closed/ })).toBeVisible();
     await page.reload();
     await page.getByLabel('Show resolved').check();
-    await answered.getByRole('button', { name: 'Show' }).click();
+    await answered.locator('.resolved-preview').click();
     await expect(page.getByText('Clarified in the patch')).toBeVisible();
     await expect(page.getByRole('status', { name: /Agent review.*closed/ })).toBeVisible();
   } finally {
