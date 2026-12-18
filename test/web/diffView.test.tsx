@@ -95,7 +95,7 @@ it.each(['unified', 'split'] as const)('marks the changed words of a paired line
   const { container } = render(
     <ReviewContext.Provider value={context}><DiffView files={[edited]} layout={layout} /></ReviewContext.Provider>,
   );
-  const marks = (kind: string) => Array.from(container.querySelectorAll(`.${kind} mark.wd`)).map((m) => m.textContent);
+  const marks = (kind: string) => Array.from(container.querySelectorAll(`.${kind} mark.wd, .row.mod mark.wd-${kind}`)).map((m) => m.textContent);
   expect(marks('del')).toEqual(['100']);
   expect(marks('add')).toEqual(['50']);
 });

@@ -133,6 +133,7 @@ export function createAgentClient(configuredDataDir: string) {
         try {
           result = await request(origin, `/${reviewId}/wait`, {}, isAgentWait, agentToken, signal);
         } catch (error) {
+          if (!signal.aborted && error instanceof Error && error.name === 'TimeoutError') continue;
           if (!(error instanceof TypeError) || signal.aborted) throw error;
           origin = await ensureServer(dataDir);
           result = await request(origin, `/${reviewId}/wait`, {}, isAgentWait, agentToken, signal);

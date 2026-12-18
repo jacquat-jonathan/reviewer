@@ -58,30 +58,57 @@ function AddRepoDialog(props: {
 }
 
 /** The repository, branch and comparison controls of the top bar. */
-export function Toolbar(props: {
+export function RepoPicker(props: {
   repos: RepoInfo[];
   repoId: string | null;
+  branch?: string;
+  hideRepo?: boolean;
+  onRepo: (id: string) => void;
+  onAddRepo: (path: string) => Promise<boolean>;
+  onPickRepo?: () => Promise<string | null>;
+}) {
+  const { repos, repoId } = props;
+  const [adding, setAdding] = useState(false);
+  const repoGroups: DropdownGroup[] = useMemo(
+    () => [{ options: repos.map((r) => ({ value: r.id, label: r.name, hint: r.path })) }],
+    [repos],
+  );
+  const currentRepo = repos.find((r) => r.id === repoId);
+  return (
+    <>
+      <span class="repo-picker">
+        {props.hideRepo ? (
+          currentRepo && <span class="repo-name" title={currentRepo.path}>{currentRepo.name}</span>
+        ) : (
+          <Dropdown
+            label="Repo"
+            value={repoId ?? ''}
+            placeholder="Add repository…"
+            groups={repoGroups}
+            searchable={repos.length > 5}
+            searchPlaceholder="Filter repositories…"
+            onChange={props.onRepo}
+            footerAction={{ label: '+ Add repository…', onClick: () => setAdding(true) }}
+          />
+        )}
+        {props.branch && <span class="branch" title="Current branch">{props.branch}</span>}
+      </span>
+      {adding && <AddRepoDialog onAdd={props.onAddRepo} onPick={props.onPickRepo} onClose={() => setAdding(false)} />}
+    </>
+  );
+}
+
+export function CompareBar(props: {
   branch?: string;
   query: Query;
   branches: Branches | null;
   recentBases?: string[];
   baseTriggerRef?: { current: HTMLButtonElement | null };
-  onRepo: (id: string) => void;
   onQuery: (q: Query) => void;
-  onAddRepo: (path: string) => Promise<boolean>;
-  onPickRepo?: () => Promise<string | null>;
   onRefresh: () => void;
-  /** Agent reviews stay on the repo they started in; the picker is hidden there. */
-  hideRepo?: boolean;
 }) {
-  const { repos, repoId, query, branches, recentBases = [] } = props;
-  const [adding, setAdding] = useState(false);
+  const { query, branches, recentBases = [] } = props;
   const layerOfWorkingTree = query.mode === 'uncommitted' ? query.head : undefined;
-
-  const repoGroups: DropdownGroup[] = useMemo(
-    () => [{ options: repos.map((r) => ({ value: r.id, label: r.name, hint: r.path })) }],
-    [repos],
-  );
 
   const baseGroups: DropdownGroup[] = useMemo(() => {
     if (!branches) return [];
@@ -103,21 +130,6 @@ export function Toolbar(props: {
 
   return (
     <>
-      {!props.hideRepo && (
-        <span class="repo-picker">
-          <Dropdown
-            label="Repo"
-            value={repoId ?? ''}
-            placeholder="Add repository…"
-            groups={repoGroups}
-            searchable={repos.length > 5}
-            searchPlaceholder="Filter repositories…"
-            onChange={props.onRepo}
-            footerAction={{ label: '+ Add repository…', onClick: () => setAdding(true) }}
-          />
-          {props.branch && <span class="branch" title="Current branch">{props.branch}</span>}
-        </span>
-      )}
       <div class="seg" role="group" aria-label="Compare">
         {/* A stack layer picked in the stack bar compares the working tree with it; this button goes back to HEAD. */}
         <button
@@ -139,21 +151,66 @@ export function Toolbar(props: {
         </button>
       </div>
       {query.mode === 'branch' && (
-        <Dropdown
-          label="Base"
-          value={query.base ?? ''}
-          placeholder="Pick base…"
-          groups={baseGroups}
-          searchable
-          searchPlaceholder="Filter branches…"
-          triggerRef={props.baseTriggerRef}
-          onChange={(base) => props.onQuery({ mode: 'branch', base })}
-        />
+        <span
+          class="base-picker"
+          title={props.branch && query.base ? `Comparing ${query.head ?? props.branch} against ${query.base}` : 'Base branch to compare against'}
+        >
+          <span class="compare-label">base:</span>
+          <Dropdown
+            label="Base"
+            value={query.base ?? ''}
+            placeholder="Pick base…"
+            groups={baseGroups}
+            searchable
+            searchPlaceholder="Filter branches…"
+            triggerRef={props.baseTriggerRef}
+            onChange={(base) => props.onQuery({ mode: 'branch', base })}
+          />
+        </span>
       )}
       <button class="icon-button" aria-label="Refresh" title="Refresh the diff (r)" onClick={props.onRefresh}>
         <Icon name="refresh" />
       </button>
-      {adding && <AddRepoDialog onAdd={props.onAddRepo} onPick={props.onPickRepo} onClose={() => setAdding(false)} />}
+    </>
+  );
+}
+
+export function Toolbar(props: {
+  repos: RepoInfo[];
+  repoId: string | null;
+  branch?: string;
+  query: Query;
+  branches: Branches | null;
+  recentBases?: string[];
+  baseTriggerRef?: { current: HTMLButtonElement | null };
+  onRepo: (id: string) => void;
+  onQuery: (q: Query) => void;
+  onAddRepo: (path: string) => Promise<boolean>;
+  onPickRepo?: () => Promise<string | null>;
+  onRefresh: () => void;
+  /** Agent reviews stay on the repo they started in; the picker is hidden there. */
+  hideRepo?: boolean;
+}) {
+  return (
+    <>
+      <RepoPicker
+        repos={props.repos}
+        repoId={props.repoId}
+        branch={props.branch}
+        hideRepo={props.hideRepo}
+        onRepo={props.onRepo}
+        onAddRepo={props.onAddRepo}
+        onPickRepo={props.onPickRepo}
+      />
+      <CompareBar
+        branch={props.branch}
+        query={props.query}
+        branches={props.branches}
+        recentBases={props.recentBases}
+        baseTriggerRef={props.baseTriggerRef}
+        onQuery={props.onQuery}
+        onRefresh={props.onRefresh}
+      />
     </>
   );
 }

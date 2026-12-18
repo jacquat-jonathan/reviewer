@@ -33,8 +33,11 @@ export function createApp(opts: {
   const agentReviews = createAgentReviews({
     pendingTransactions: new Map<string, Promise<unknown>>(),
     storage: createAgentReviewStorage(opts.dataDir),
-    async capture(path) {
-      const [patch, branch] = await Promise.all([getRawDiff(path, 'uncommitted'), currentBranch(path)]);
+    async capture(path, query) {
+      const [patch, branch] = await Promise.all([
+        getRawDiff(path, query?.mode ?? 'uncommitted', query?.base, query?.head),
+        currentBranch(path),
+      ]);
       return { patch, branch, files: parseDiff(patch) };
     },
     reanchor,

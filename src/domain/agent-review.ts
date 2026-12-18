@@ -22,6 +22,7 @@ export type AgentReview = {
   repoId: string;
   closed: boolean;
   activeBatchId: string | null;
+  agentConnected?: boolean;
   revisions: AgentRevision[];
   replies: AgentReply[];
 };

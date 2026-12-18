@@ -96,8 +96,8 @@ it('exposes review controls, saved comments, and retry after copy confirmation f
   await screen.findByText('Please review');
   expect(screen.getByText('Missing file')).toBeTruthy();
   expect(screen.getByText('Line location unavailable')).toBeTruthy();
-  expect(screen.queryByText('Done')).toBeNull();
-  fireEvent.click(screen.getByLabelText('Show resolved')); expect(screen.getByText('Done')).toBeTruthy();
+  expect(screen.getByText('Done')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Show resolved')); expect(screen.queryByText('Done')).toBeNull();
   fireEvent.click(screen.getByText('Unified')); fireEvent.click(screen.getByText('Split'));
   fireEvent.keyDown(document, { key: '?' });
   expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();

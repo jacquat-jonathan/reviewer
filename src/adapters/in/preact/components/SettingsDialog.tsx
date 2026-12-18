@@ -86,6 +86,9 @@ export function SettingsDialog(props: { settings: Settings; onChange: (change: P
       <Row label="Collapse files marked as viewed" hint="A file opens again when it changes.">
         <Toggle label="Collapse files marked as viewed" checked={s.collapseViewed} onChange={(collapseViewed) => onChange({ collapseViewed })} />
       </Row>
+      <Row label="Confirm before sending to agent" hint="Off sends all open comments immediately without the modal.">
+        <Toggle label="Confirm before sending to agent" checked={s.confirmSendToAgent} onChange={(confirmSendToAgent) => onChange({ confirmSendToAgent })} />
+      </Row>
     </Modal>
   );
 }

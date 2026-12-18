@@ -33,7 +33,7 @@ it('keeps the capability in tab storage and sends only visible open comments', a
   fireEvent.click(screen.getByRole('button', { name: 'Send to agent (1)' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send batch (1)' }));
   await waitFor(() => expect(api.send).toHaveBeenCalledWith(['one']));
-  await screen.findByText(/waiting for agent/);
+  await screen.findByText(/Waiting for agent/);
   expect((screen.getByRole('button', { name: 'Send to agent (1)' }) as HTMLButtonElement).disabled).toBe(true);
 });
 it('shows an error for a failed send, allows retry, and renders closed reviews read-only', async () => {
@@ -45,7 +45,7 @@ it('shows an error for a failed send, allows retry, and renders closed reviews r
   await screen.findByRole('alert'); expect(screen.getByRole('alert').textContent).toContain('Network failed');
   api.inspect.mockResolvedValue({ ...agent, closed: true });
   fireEvent.click(screen.getByText('Close review'));
-  await screen.findByText(/Agent review.*closed/);
+  await screen.findByRole('status', { name: /Agent review.*closed/ });
   expect((screen.getByRole('button', { name: 'General comment' }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByText('Close review') as HTMLButtonElement).disabled).toBe(true);
   // The filters still work on a closed review, but files can no longer be marked as viewed.

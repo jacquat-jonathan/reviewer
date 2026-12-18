@@ -172,8 +172,11 @@ export function createSession(client: SessionClient, options: SessionOptions = {
       .then((branches) => {
         if (gen !== generation || branchSeq !== branchRequest) return;
         publish({ branches });
-        if (state.query.mode === 'branch' && !state.query.base && branches.defaultBase)
-          activate(id, { mode: 'branch', base: branches.defaultBase });
+        if (state.query.mode === 'branch' && !state.query.base) {
+          const fallback = branches.defaultBase ?? branches.local[0];
+          if (fallback) activate(id, { mode: 'branch', base: fallback });
+          else activate(id, { mode: 'uncommitted' });
+        }
       })
       .catch((e: unknown) => {
         if (gen === generation) publish({ error: message(e) });
@@ -306,6 +309,9 @@ export function createSession(client: SessionClient, options: SessionOptions = {
       }
     },
     activate,
+    selectRepo: (id: string) => {
+      if (id !== state.repoId) activate(id, { mode: state.query.mode });
+    },
     refresh: load,
     sendToAgent: (ids?: string[]) =>
       agentAction(() => options.agent!.send(ids ?? commentsForPrompt(state.data?.comments ?? []).map((comment) => comment.id))),
@@ -330,7 +336,7 @@ export function createSession(client: SessionClient, options: SessionOptions = {
         const repos = await client.repos();
         if (disposed) return false;
         publish({ repos });
-        activate(id, state.query);
+        if (id !== state.repoId) activate(id, { mode: state.query.mode });
         return true;
       } catch (e) {
         publish({ error: message(e) });

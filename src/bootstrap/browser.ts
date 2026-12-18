@@ -25,7 +25,11 @@ export function createBrowserSession() {
   const reviewId = params.get('review');
   const preferred = params.get('repo') ?? (reviewId ? undefined : saved.repoId);
   if (!reviewId) {
-    const query: Query = { mode: saved.mode ?? 'uncommitted', base: saved.base };
+    const sameRepo = !preferred || preferred === saved.repoId;
+    const query: Query = {
+      mode: saved.mode ?? 'uncommitted',
+      ...(sameRepo && saved.base ? { base: saved.base } : {}),
+    };
     return createSession(base, { preferred, query });
   }
   const key = `reviewer.agent.${reviewId}`;

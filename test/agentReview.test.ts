@@ -46,7 +46,7 @@ it('replays one immutable batch across restart and an identical submission witho
   const { reviewId, reviewerToken, agentToken } = await first.join('repo', '/repo');
   expect(setup.capture).toHaveBeenCalledExactlyOnceWith('/repo');
   expect(await first.inspect(reviewId, reviewerToken)).toEqual({
-    id: reviewId, repoId: 'repo', closed: false, activeBatchId: null,
+    id: reviewId, repoId: 'repo', closed: false, activeBatchId: null, agentConnected: false,
     revisions: [{ id: expect.any(String), branch: 'main', capturedAt: '2026-01-01T00:00:00.000Z' }], replies: [],
   });
   const a = await first.addComment(reviewId, reviewerToken, { scope: 'overall', text: 'Improve the copy' });

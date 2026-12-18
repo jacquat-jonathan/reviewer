@@ -10,11 +10,12 @@ export type ViewedProps = { viewed: Record<string, string>; onViewed: (file: Fil
 
 export function DiffView({ files, layout, viewedState }: { files: FileDiff[]; layout: Layout; viewedState?: ViewedProps }) {
   if (files.length === 0) return <div class="empty">No changes to review.</div>;
-  const File = layout === 'split' ? SplitFile : UnifiedFile;
   return (
     <>
       {files.map((f, i) => (
-        <File key={f.path} file={f} index={i} viewedState={viewedState} />
+        layout === 'split'
+          ? <SplitFile key={f.path} file={f} index={i} viewedState={viewedState} />
+          : <UnifiedFile key={f.path} file={f} index={i} viewedState={viewedState} />
       ))}
     </>
   );
