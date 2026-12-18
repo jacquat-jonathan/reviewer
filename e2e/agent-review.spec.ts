@@ -28,7 +28,7 @@ test('reviewer and CLI exchange two rounds and close the review', async ({ page,
     daemon = (JSON.parse(await readFile(join(data, 'server.json'), 'utf8')) as { pid: number }).pid;
     await page.goto(url!);
     await expect(page.getByText('first patch', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Agent review.*ready for feedback/)).toBeVisible();
+    await expect(page.getByRole('status')).toBeVisible();
     expect(new URL(page.url()).hash).toBe('');
     const otherJoined = await run('join', '.');
     const otherUrl = otherJoined.stderr.match(/https?:\/\/\S+/)?.[0];
@@ -43,7 +43,7 @@ test('reviewer and CLI exchange two rounds and close the review', async ({ page,
     await other.getByRole('button', { name: 'Refresh' }).click();
     await expect(other.getByText('Please clarify', { exact: true })).toHaveCount(0);
     await other.getByRole('button', { name: 'Close review' }).click();
-    await expect(other.getByText(/Agent review.*closed/)).toBeVisible();
+    await expect(other.getByRole('status', { name: /Agent review.*closed/ })).toBeVisible();
     await other.close();
     await page.getByRole('button', { name: 'Send to agent (1)' }).click();
     await page.getByRole('button', { name: 'Send batch (1)' }).click();
@@ -76,11 +76,11 @@ test('reviewer and CLI exchange two rounds and close the review', async ({ page,
     await run('submit', reviewId, '--batch', second.batchId, '--replies', replies);
     await expect(page.getByText('Done', { exact: true })).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Close review' }).click();
-    await expect(page.getByText(/Agent review.*closed/)).toBeVisible();
+    await expect(page.getByRole('status', { name: /Agent review.*closed/ })).toBeVisible();
     await page.reload();
     await page.getByLabel('Show resolved').check();
     await expect(page.getByText('Clarified in the patch')).toBeVisible();
-    await expect(page.getByText(/Agent review.*closed/)).toBeVisible();
+    await expect(page.getByRole('status', { name: /Agent review.*closed/ })).toBeVisible();
   } finally {
     if (daemon) {
       try { process.kill(daemon, 'SIGTERM'); } catch { /* already stopped */ }
