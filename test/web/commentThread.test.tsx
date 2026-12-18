@@ -130,4 +130,27 @@ it('lets the reviewer reply to an agent answer and nests the reply under its par
   const submit = screen.getAllByRole('button', { name: 'Reply' }).find((b) => !b.closest('.reply-item'));
   await act(async () => { fireEvent.click(submit!); });
   expect(replyTo).toHaveBeenCalledWith(answered, 'Why?');
+  const cancelTextDraft = vi.fn();
+  view.rerender(<ReviewContext.Provider value={{ ...context, cancelTextDraft, textDrafts: { 'reply:answer': { text: 'Again' } } }}><CommentThread comments={[answered, reply]} /></ReviewContext.Provider>);
+  const box = screen.getByRole<HTMLTextAreaElement>('textbox');
+  fireEvent.keyDown(box, { key: 'Enter', metaKey: true });
+  expect(replyTo).toHaveBeenLastCalledWith(answered, 'Again');
+  fireEvent.input(box, { target: { value: '' } });
+  expect(cancelTextDraft).toHaveBeenCalledWith('reply:answer');
+});
+
+it('collapses resolved root comments and lets the reviewer expand and collapse them', () => {
+  const resolved: Comment = { id: 'r1', scope: 'overall', text: 'Done item', status: 'resolved', outdated: false, createdAt: '2026-01-01' };
+  const context: ReviewCtx = {
+    comments: [resolved], draft: null, textDrafts: {}, openTextDraft() {}, setTextDraft() {}, cancelTextDraft() {},
+    beginDraft() {}, setDraftText() {}, cancelDraft() {}, async submitDraft() { return true; },
+    async addFileComment() { return true; }, async editComment() { return true; }, async replyTo() { return true; },
+    async deleteComment() { return true; }, async changeStatus() { return true; },
+  };
+  render(<ReviewContext.Provider value={context}><CommentThread comments={[resolved]} /></ReviewContext.Provider>);
+  expect(screen.queryByText('You')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+  expect(screen.getByText('You')).toBeTruthy();
+  fireEvent.click(screen.getByTitle('Collapse resolved comment'));
+  expect(screen.queryByText('You')).toBeNull();
 });
